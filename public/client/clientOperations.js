@@ -31,9 +31,10 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.8.43";
+} from "./app.js?v=0.8.49";
 import { roomSeatDialog } from "./roomSeatScheme.js";
-import { startFaceFraming } from "./faceFraming.js?v=0.8.43";
+import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
+import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.8.49";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -1429,6 +1430,9 @@ async function getMcuDevice() {
 }
 
 async function createMcuTransport(direction) {
+  const api=state.api,participantId=state.participantId;
+  const iceServers=await ensureClientIce(state);
+  if(state.api!==api||state.participantId!==participantId)throw new Error("Media session changed");
   const device = await getMcuDevice();
   const params = await state.api.post("/mcu/transports", {
     meetingId: state.profile.meetingId,
@@ -1441,8 +1445,11 @@ async function createMcuTransport(direction) {
       id: params.id,
       iceParameters: params.iceParameters,
       iceCandidates: params.iceCandidates,
-      dtlsParameters: params.dtlsParameters
+      dtlsParameters: params.dtlsParameters,
+      iceServers,
+      iceTransportPolicy: "all"
     });
+    trackIceTransport(state,transport,`mcu:${params.id}`);
     transport.on("connect", ({ dtlsParameters }, callback, errback) => {
       state.api.post(`/mcu/transports/${encodeURIComponent(params.id)}/connect`, { dtlsParameters })
         .then(() => callback()).catch(errback);
@@ -2198,10 +2205,15 @@ function bindChatChannel(sessionId, channel) {
   channel.onclose = () => { if (state.activeTab === "chat") renderPage(); };
 }
 
-function newChatPeer(session, initiator) {
+async function newChatPeer(session, initiator) {
   const existing = state.chatPeers.get(session.id);
   if (existing) return existing;
-  const pc = new RTCPeerConnection({ iceServers: [] });
+  const configuration=state.iceConfiguration;
+  const iceServers=await ensureClientIce(state);
+  if(state.iceConfiguration!==configuration)throw new Error("Chat session changed");
+  if(state.chatPeers.has(session.id))return state.chatPeers.get(session.id);
+  const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: "all" });
+  trackIceTransport(state,pc,`chat:${session.id}`);
   pc.onicecandidate = (event) => {
     if (!event.candidate) return;
     state.api.post(`/chat/sessions/${session.id}/signals`, {
@@ -2227,7 +2239,7 @@ function newChatPeer(session, initiator) {
 }
 
 async function startChatOffer(session) {
-  const pc = newChatPeer(session, true);
+  const pc = await newChatPeer(session, true);
   if (pc.signalingState !== "stable" || pc.localDescription) return;
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
@@ -2278,7 +2290,7 @@ async function pollChatSignaling() {
       await startChatOffer(session);
       pc = state.chatPeers.get(session.id);
     } else if (!pc) {
-      pc = newChatPeer(session, false);
+      pc = await newChatPeer(session, false);
     }
     const signalQuery = new URLSearchParams({
       participantId: state.participantId,
