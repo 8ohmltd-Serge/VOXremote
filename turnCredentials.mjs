@@ -2,12 +2,16 @@ import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 export const TURN_CAPABILITY = "turn-credentials.v1";
-export const TURN_URLS = Object.freeze([
-  "stun:connect.voxordia.ru:3478",
-  "turn:connect.voxordia.ru:3478?transport=udp",
-  "turn:connect.voxordia.ru:3478?transport=tcp",
-  "turns:connect.voxordia.ru:5349?transport=tcp"
-]);
+// Deployment-specific endpoints are explicit. A missing list never selects
+// a relay in another region, even when a shared secret is configured.
+export function normalizeTurnUrls(value) {
+  const values = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  const urls = [...new Set(values.map(item => typeof item === "string" ? item.trim() : ""))];
+  if (!urls.length || urls.length > 8 || urls.some(url => !/^(?:stuns?|turns?):[^\s]+$/i.test(url) || url.length > 2048) ||
+      !urls.some(url => /^turns?:/i.test(url))) return [];
+  return urls;
+}
+export function loadTurnUrls(env = process.env) { return normalizeTurnUrls(env.TURN_URLS); }
 
 const HOUR_MS = 60 * 60 * 1000;
 const MIN_TTL_MS = HOUR_MS;
@@ -33,23 +37,25 @@ export function normalizeTurnTtlMs(value, fallbackMs = 6 * HOUR_MS) {
   return Math.min(MAX_TTL_MS, Math.max(MIN_TTL_MS, Math.round(candidate)));
 }
 
-export function createTurnCredentials({ secret, label, ttlMs, now = Date.now() }) {
+export function createTurnCredentials({ secret, urls, label, ttlMs, now = Date.now() }) {
   const key = String(secret ?? "").trim();
-  if (!key) return null;
+  const endpoints = normalizeTurnUrls(urls);
+  if (!key || !endpoints.length) return null;
   const expiresAtMs = now + normalizeTurnTtlMs(ttlMs);
   const expiresAtSeconds = Math.ceil(expiresAtMs / 1000);
   const username = `${expiresAtSeconds}:${safeLabel(label)}`;
   const credential = createHmac("sha1", key).update(username).digest("base64");
   return {
-    iceServers: [{ urls: [...TURN_URLS], username, credential }],
+    iceServers: [{ urls: endpoints, username, credential }],
     expiresAt: new Date(expiresAtSeconds * 1000).toISOString()
   };
 }
 
-export function createTurnIssuer({ secret, now = Date.now, ttlMs = 6 * HOUR_MS,
+export function createTurnIssuer({ secret, urls, now = Date.now, ttlMs = 6 * HOUR_MS,
   limit = 12, windowMs = 60_000, maxSubjects = 20_000 } = {}) {
   const attempts = new Map();
-  const enabled = Boolean(String(secret ?? "").trim());
+  const endpoints = normalizeTurnUrls(urls);
+  const enabled = Boolean(String(secret ?? "").trim() && endpoints.length);
   const issue = (subject, label = subject) => {
     if (!enabled) return { ok: false, status: 503, error: "turn_unavailable" };
     const key = String(subject ?? "").trim();
@@ -61,7 +67,7 @@ export function createTurnIssuer({ secret, now = Date.now, ttlMs = 6 * HOUR_MS,
     attempts.delete(key);
     attempts.set(key, recent);
     while (attempts.size > maxSubjects) attempts.delete(attempts.keys().next().value);
-    return { ok: true, status: 200, ...createTurnCredentials({ secret, label, ttlMs, now: timestamp }) };
+    return { ok: true, status: 200, ...createTurnCredentials({ secret, urls: endpoints, label, ttlMs, now: timestamp }) };
   };
   return { enabled, issue };
 }

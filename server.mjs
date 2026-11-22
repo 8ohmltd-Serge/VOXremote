@@ -15,7 +15,7 @@ import { createZoomOAuth } from "./zoomOAuth.mjs";
 import { createTeamsOAuth } from "./teamsOAuth.mjs";
 import { teamsCallbackPage } from "./teamsCallbackPage.mjs";
 import { createZoomWebhook, zoomUserHash } from "./zoomWebhook.mjs";
-import { createTurnIssuer, loadTurnSecret } from "./turnCredentials.mjs";
+import { createTurnIssuer, loadTurnSecret, loadTurnUrls } from "./turnCredentials.mjs";
 
 const base = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT ?? 8080);
@@ -92,7 +92,7 @@ async function deliverZoomRevocations(installationId, socket) {
 const pending = new Map();
 const MAX_INVITATION_RESPONSE_BYTES = 64 * 1024;
 const attempts = new Map();
-const turnIssuer = createTurnIssuer({ secret: loadTurnSecret(), ttlMs: Number(process.env.TURN_CREDENTIAL_TTL_MS) });
+const turnIssuer = createTurnIssuer({ secret: loadTurnSecret(), urls: loadTurnUrls(), ttlMs: Number(process.env.TURN_CREDENTIAL_TTL_MS) });
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const json = (response, status, body, headers = {}) => {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
