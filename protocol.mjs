@@ -14,7 +14,7 @@ export const unsignedDocument = (document) => Object.fromEntries(Object.entries(
 export const ENROLL_SCHEMA = "voxordia.remote-gateway-enrollment.v1";
 export const TUNNEL_HELLO_SCHEMA = "voxordia.remote-tunnel.hello.v1";
 export const PROOF_PURPOSE = "voxordia-remote-connector-proof";
-export const GATEWAY_CAPABILITIES = Object.freeze(["remote-participant.v1", "uc-organizer.v1", "zoom-oauth.v1", "zoom-sdk.v1", "teams-oauth.v1", "teams-media-auth.v1"]);
+export const GATEWAY_CAPABILITIES = Object.freeze(["remote-participant.v1", "uc-organizer.v1", "zoom-oauth.v1", "zoom-sdk.v1", "teams-oauth.v1", "teams-media-auth.v1", "turn-credentials.v1"]);
 const LICENSE_SCHEMAS = new Set(["edge-s.license.v1", "vox-s.license.v2"]);
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
