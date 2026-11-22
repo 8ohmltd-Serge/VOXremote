@@ -11,7 +11,8 @@ import { PARTICIPANT_LANGUAGES, participantLanguageOptions, configureParticipant
 import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expandPresentationViewer, closePresentationViewer,
   updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js";
 import { createWaitingRoom } from "./waitingRoom.js";
-import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.43";
+import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
+import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.8.49";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -53,7 +54,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.8.43"), import("./clientOperations.js?v=0.8.43"), import("./roomControlEvents.js?v=0.8.43")
+    import("./clientViews.js?v=0.8.49"), import("./clientOperations.js?v=0.8.49"), import("./roomControlEvents.js?v=0.8.45")
   ]).then(([views, operations, controls]) => {
     roomControlEvents = controls.createRoomControlEvents($("#pageContent"), () => state, notify, (pageId, action = "navigate") => {
       const project = state.roomControl;
@@ -524,6 +525,12 @@ const state = {
   contentPublishedStream: null,
   selectedStream: null,
   remoteMedia: null,
+  iceServers: [],
+  iceConfiguration: null,
+  iceTransports: new Map(),
+  icePathsPending: null,
+  icePath: "unknown",
+  iceTransportPaths: new Map(),
   mcuPublishers: new Map(),
   mcuSubscribers: new Map(),
   viewerPromises: new Map(),
@@ -906,11 +913,19 @@ function saveActiveSession() {
 }
 
 function clearActiveSession() {
+  state.iceConfiguration?.clear();
+  state.iceTransports.clear();state.iceTransportPaths.clear();state.icePath="unknown";
   localStorage.removeItem(SESSION_KEY);
 }
 
 function enterApplication({ api, profile, leaseId, participantId }) {
   Object.assign(state, { api, profile, leaseId, participantId, roomSeatPromptOpen: false, roomSeatDismissed: false });
+  state.icePath = "unknown";
+  state.iceTransportPaths.clear();
+  state.iceServers = [];
+  state.iceConfiguration?.clear();state.iceTransports.clear();
+  state.iceConfiguration=createClientIceConfiguration({load:()=>api.get(`/remote-access/ice-servers?meetingId=${encodeURIComponent(profile.meetingId)}&participantId=${encodeURIComponent(participantId)}`)});
+  void ensureClientIce(state);
   state.translationAudioMeters.clear();
   state.activeTab = /^(interpreter|translator)$/.test(profile.role) ? "translation" : "conference";
   applyParticipantLanguage(profile.userId);
@@ -1431,7 +1446,10 @@ function startTimers() {
   clearTimers();
   startEventStream();
   state.heartbeatTimer = setInterval(() => {
-    state.api.post(`/meetings/${state.profile.meetingId}/participants/${state.participantId}/presence`, { presenceId: PRESENCE_ID })
+    void refreshTransportIce(state);
+    void refreshIcePaths(state);
+    state.api.post(`/meetings/${state.profile.meetingId}/participants/${state.participantId}/presence`,
+      { presenceId: PRESENCE_ID, icePath: state.icePath ?? "unknown" })
       .catch((error) => {
         if (error.status === 401 || error.status === 403) {
           void exitClosedConference();

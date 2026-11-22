@@ -15,6 +15,7 @@ import { createZoomOAuth } from "./zoomOAuth.mjs";
 import { createTeamsOAuth } from "./teamsOAuth.mjs";
 import { teamsCallbackPage } from "./teamsCallbackPage.mjs";
 import { createZoomWebhook, zoomUserHash } from "./zoomWebhook.mjs";
+import { createTurnIssuer, loadTurnSecret, loadTurnUrls } from "./turnCredentials.mjs";
 
 const base = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT ?? 8080);
@@ -91,6 +92,7 @@ async function deliverZoomRevocations(installationId, socket) {
 const pending = new Map();
 const MAX_INVITATION_RESPONSE_BYTES = 64 * 1024;
 const attempts = new Map();
+const turnIssuer = createTurnIssuer({ secret: loadTurnSecret(), urls: loadTurnUrls(), ttlMs: Number(process.env.TURN_CREDENTIAL_TTL_MS) });
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const json = (response, status, body, headers = {}) => {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
@@ -192,6 +194,18 @@ function sendRequest(installationId, input, response) {
 function handleConnectorFrame(socket, installationId, message) {
   if (message.type === "keepalive") {
     socket.send(JSON.stringify({ type: "keepalive-ack", at: new Date().toISOString() }));
+    return;
+  }
+  if (message.type === "turn-credentials-request") {
+    if (!socket.voxEntitlements?.remote) {
+      socket.send(JSON.stringify({ type: "turn-credentials-result", id: message.id,
+        ok: false, error: "turn_unauthorized", status: 403 }));
+      return;
+    }
+    const result = turnIssuer.issue(`installation:${installationId}`, installationId);
+    socket.send(JSON.stringify({ type: "turn-credentials-result", id: message.id,
+      ...(result.ok ? { ok: true, iceServers: result.iceServers, expiresAt: result.expiresAt } :
+        { ok: false, error: result.error, status: result.status }) }));
     return;
   }
   if (message.type === "zoom-oauth-start") {
@@ -577,6 +591,7 @@ wss.on("connection", (socket) => {
         capabilities: GATEWAY_CAPABILITIES.filter((name) => ["zoom-oauth.v1", "zoom-sdk.v1"].includes(name) ? result.zoomAllowed :
           name === "teams-oauth.v1" ? result.teamsAllowed && teamsOAuth.configured :
           name === "teams-media-auth.v1" ? result.teamsAllowed :
+          name === "turn-credentials.v1" ? result.remoteAllowed && turnIssuer.enabled :
           name === "uc-organizer.v1" ? result.remoteAllowed || result.zoomAllowed || result.teamsAllowed : result.remoteAllowed) }));
       for (const [id, item] of pending) {
         if (item.installationId === installationId && item.awaitingReconnect) item.retryWithSocket(socket);

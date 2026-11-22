@@ -439,13 +439,13 @@ body[data-prestart="true"] #enableAudioBtn, body[data-prestart="true"] #headphon
 @media (max-width: 640px) {
   .source-thumb { width: 84px; height: 48px; }
   .source-wall-table th, .source-wall-table td { padding: 6px 8px; }
-  
+
 }
 
 @media (max-width: 980px) {
   .grid-3 { grid-template-columns: 1fr 1fr; }
   .grid-2 { grid-template-columns: 1fr; }
-  
+
   .chat-layout { grid-template-columns: 1fr; }
   .runtime-strip { grid-template-columns: 1fr 1fr; }
   .device-selector-grid { grid-template-columns: 1fr; }
@@ -465,7 +465,7 @@ body[data-prestart="true"] #enableAudioBtn, body[data-prestart="true"] #headphon
   .agenda-editor-row > .button, .agenda-current-mark { grid-column: 2; justify-self: start; }
   .notice { top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); width: min(420px, calc(100vw - 20px)); }
   .grid-3 { grid-template-columns: 1fr; }
-  
+
   .runtime-strip { grid-template-columns: 1fr; }
   .page-head { align-items: flex-start; flex-direction: column; }
   .mobile-nav {

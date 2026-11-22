@@ -7,11 +7,17 @@ import { GATEWAY_CAPABILITIES } from "./protocol.mjs";
 import { recoverPendingRequestsForSocketClose } from "./pendingRequests.mjs";
 import { clientIp, closeAtLicenseExpiry, rateAllowed } from "./gatewayLimits.mjs";
 
-test("gateway advertises scoped remote, organizer, Zoom and Teams OAuth capabilities", async () => {
-  assert.deepEqual(GATEWAY_CAPABILITIES, ["remote-participant.v1", "uc-organizer.v1", "zoom-oauth.v1", "zoom-sdk.v1", "teams-oauth.v1", "teams-media-auth.v1"]);
+test("gateway advertises scoped remote, organizer, OAuth and TURN capabilities", async () => {
+  assert.deepEqual(GATEWAY_CAPABILITIES, ["remote-participant.v1", "uc-organizer.v1", "zoom-oauth.v1", "zoom-sdk.v1", "teams-oauth.v1", "teams-media-auth.v1", "turn-credentials.v1"]);
   const source = await readFile(new URL("./server.mjs", import.meta.url), "utf8");
   assert.match(source, /type: "welcome", installationId,[\s\S]*capabilities: GATEWAY_CAPABILITIES\.filter/);
   assert.match(source, /type: "ack", id: message\.id, purpose: message\.purpose, ok: true/);
+});
+
+test("TURN credentials have one entitled tunnel ingress and no unused session HTTP endpoint", async () => {
+  const source = await readFile(new URL("./server.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /["']\/api\/turn\/credentials["']/);
+  assert.match(source, /if \(!socket\.voxEntitlements\?\.remote\)[\s\S]*?error: "turn_unauthorized", status: 403/);
 });
 
 test("remote client policy permits bundled WebAssembly face detector without unsafe JavaScript evaluation", async () => {

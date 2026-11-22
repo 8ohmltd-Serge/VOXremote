@@ -1,4 +1,5 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
+import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.8.49";
 import {
   $, $$, sleep, SESSION_KEY, HANDOFF_KEY, AUTH_TOKEN_KEY, CAMERA_AUTO_KEY, MICROPHONE_AUTO_KEY,
   MEDIA_DEVICE_KEY, TRANSLATION_VOLUME_KEY, CLIENT_BUILD, interfaceLocale, uiText, BUILD_RELOAD_KEY,
@@ -41,7 +42,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.8.43";
+} from "./app.js?v=0.8.49";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -451,7 +452,9 @@ async function mountRoomControlWebrtc(video, route) {
   const device = new globalThis.mediasoupClient.Device();
   await device.load({ routerRtpCapabilities: rtpCapabilities });
   const params = await signal("transport");
-  const transport = device.createRecvTransport(params);
+  const iceServers=await ensureClientIce(state);
+  const transport = device.createRecvTransport({...params,iceServers,iceTransportPolicy:"all"});
+  trackIceTransport(state,transport,`control:${params.id}`);
   transport.on("connect", ({ dtlsParameters }, callback, errback) => {
     signal("connect", { transportId: params.id, dtlsParameters }).then(callback, errback);
   });
