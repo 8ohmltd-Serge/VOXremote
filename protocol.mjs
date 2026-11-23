@@ -13,6 +13,19 @@ export const unsignedDocument = (document) => Object.fromEntries(Object.entries(
 
 export const ENROLL_SCHEMA = "voxordia.remote-gateway-enrollment.v1";
 export const TUNNEL_HELLO_SCHEMA = "voxordia.remote-tunnel.hello.v1";
+// Omitted on all legacy signed hellos. Keep their request shape even after a gateway upgrade.
+export const CONNECT_REQUEST_ENVELOPE = 'remote.request.v2';
+
+export function selectConnectProtocol(offered) {
+  if (offered === undefined) return 1;
+  if (!Array.isArray(offered) || !offered.length || offered.length > 16 || !offered.every(Number.isSafeInteger)) return null;
+  return [2, 1].find(version => offered.includes(version)) ?? null;
+}
+export function connectorRequestFrame(envelope, id, input) {
+  return envelope === CONNECT_REQUEST_ENVELOPE
+    ? {type: envelope, request: {...input, id}}
+    : {...input, type: 'request', id};
+}
 export const PROOF_PURPOSE = "voxordia-remote-connector-proof";
 export const GATEWAY_CAPABILITIES = Object.freeze(["remote-participant.v1", "uc-organizer.v1", "zoom-oauth.v1", "zoom-sdk.v1", "teams-oauth.v1", "teams-media-auth.v1", "turn-credentials.v1"]);
 const LICENSE_SCHEMAS = new Set(["edge-s.license.v1", "vox-s.license.v2"]);
@@ -163,6 +176,8 @@ export function validateTunnelHello(document, vendorPublicKeys, now = Date.now()
     return fail("installation_key_mismatch");
   }
   if (!signedBy(document, document.installationPublicKey)) return fail("signature_invalid");
+  const protocol = selectConnectProtocol(document.protocols);
+  if (!protocol) return fail('connect_protocol_unsupported');
   const { publicIp, portMin, portMax } = document.media ?? {};
   const remoteAllowed = remoteLicensed && document.media != null;
   if (remoteLicensed && !remoteAllowed && !zoomAllowed && !teamsAllowed) return fail("media_endpoint_invalid");
@@ -173,6 +188,7 @@ export function validateTunnelHello(document, vendorPublicKeys, now = Date.now()
   return { ok: true, installationId, installationPublicKey: document.installationPublicKey,
     licenseRevision: Number(license.revision ?? 1), licenseExpiresAt: license.expiresAt ?? null,
     remoteAllowed, zoomAllowed, teamsAllowed,
+    protocol, requestEnvelope: protocol === 2 ? CONNECT_REQUEST_ENVELOPE : null,
     media: remoteAllowed ? { publicIp, portMin, portMax } : null, issuedAt, nonce: document.nonce };
 }
 

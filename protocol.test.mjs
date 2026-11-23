@@ -69,4 +69,13 @@ test("VOX-S v2 licence opens the outbound control tunnel", () => {
   const verified = validateTunnelHello(hello, [vendorKey]);
   assert.equal(verified.ok, true);
   assert.equal(verified.remoteAllowed, true);
+  assert.equal(verified.protocol, 1);
+  for (const [protocols,selected] of [[[1,2],2],[[17,1],1],[[17],null]]) {
+    const {signature,...body}=hello;
+    const proposal={...body,protocols};
+    const result=validateTunnelHello({...proposal,signature:{algorithm:'Ed25519',
+      value:sign(null,Buffer.from(canonicalJson(proposal)),installation.privateKey).toString('base64')}},[vendorKey]);
+    if(selected)assert.equal(result.protocol,selected);
+    else assert.equal(result.reason,'connect_protocol_unsupported');
+  }
 });

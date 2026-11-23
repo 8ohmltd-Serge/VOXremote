@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { WebSocketServer } from "ws";
 import { recoverPendingRequestsForSocketClose } from "./pendingRequests.mjs";
-import { GATEWAY_CAPABILITIES, normalizeRemoteCode, validateTunnelHello } from "./protocol.mjs";
+import { GATEWAY_CAPABILITIES, connectorRequestFrame, normalizeRemoteCode, validateTunnelHello } from "./protocol.mjs";
 import { BUILTIN_BINDING_KEYS, IssuerTrust, TrustChain, refreshTrust } from "./trust.mjs";
 import { codeTableForPurpose, sessionTableForPath } from "./codePurpose.mjs";
 import { resolveStaticPath } from "./staticPath.mjs";
@@ -169,7 +169,7 @@ function sendRequest(installationId, input, response) {
     armTimeout(item);
     try {
       if (nextSocket?.readyState !== 1) throw new Error("connector_not_ready");
-      nextSocket.send(JSON.stringify({ type: "request", id: item.id, ...input }));
+      nextSocket.send(JSON.stringify(connectorRequestFrame(nextSocket.requestEnvelope, item.id, input)));
     } catch {
       item.socket = null;
       item.awaitingReconnect = true;
@@ -562,6 +562,7 @@ wss.on("connection", (socket) => {
       const result = validateTunnelHello(message, issuerTrust.publicKeys(), Date.now(), bindingTrust.bindingKeys());
       if (!result.ok) { socket.close(1008, result.reason); return; }
       installationId = result.installationId;
+      socket.requestEnvelope = result.requestEnvelope;
       socket.voxEntitlements = { remote: result.remoteAllowed,
         uc: result.remoteAllowed || result.zoomAllowed || result.teamsAllowed,
         zoom: result.zoomAllowed, teams: result.teamsAllowed };
@@ -587,7 +588,7 @@ wss.on("connection", (socket) => {
       // The licence is checked at hello; an open tunnel must also end when
       // that licence expires (audit F-15).
       licenseTimer = closeAtLicenseExpiry(socket, result.licenseExpiresAt);
-      socket.send(JSON.stringify({ type: "welcome", installationId,
+      socket.send(JSON.stringify({ type: "welcome", installationId, protocol:result.protocol,
         capabilities: GATEWAY_CAPABILITIES.filter((name) => ["zoom-oauth.v1", "zoom-sdk.v1"].includes(name) ? result.zoomAllowed :
           name === "teams-oauth.v1" ? result.teamsAllowed && teamsOAuth.configured :
           name === "teams-media-auth.v1" ? result.teamsAllowed :
