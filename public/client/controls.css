@@ -1,11 +1,11 @@
 /* VOX-S controls (ADR-058): one size scale for buttons and fields on every page.
-   Linked last on all pages, after legibility.css. Sizes: compact 32, regular 40, large 48 px; radius 8 px.
+   Linked last on all pages, after legibility.css. Sizes: compact 32, regular 40, large 48 px; control radius 4 px.
    Only presentation: no page logic depends on these rules. */
 :root {
   --vx-control-sm: 32px;
   --vx-control-md: 40px;
   --vx-control-lg: 48px;
-  --vx-control-radius: 8px;
+  --vx-control-radius: 4px;
 }
 
 /* ---------- Buttons: regular (40 px) is the default everywhere ----------
@@ -23,7 +23,7 @@
   height: auto;
   padding-block: 0 !important;
   border-radius: var(--vx-control-radius) !important;
-  font-size: 14px !important;
+  font-size: 13px !important;
   line-height: 1.2 !important;
   align-self: center;
 }
@@ -42,7 +42,7 @@
   height: var(--vx-control-sm) !important;
   padding-block: 0 !important;
   border-radius: var(--vx-control-radius) !important;
-  font-size: 13px !important;
+  font-size: 12px !important;
 }
 .secretary-panel-tools button { min-width: var(--vx-control-sm); padding-inline: 8px !important; }
 .secretary-layout-panel.is-editing .secretary-panel-tools { height: 40px !important; }
@@ -52,7 +52,7 @@
   min-height: var(--vx-control-lg) !important;
   height: var(--vx-control-lg) !important;
   border-radius: var(--vx-control-radius) !important;
-  font-size: 16px !important;
+  font-size: 14px !important;
 }
 
 /* Grids must not stretch buttons when a neighbour's label wraps. */
@@ -89,17 +89,17 @@
 /* A form row aligns on its fields. In grid forms every label takes three subgrid rows (caption, field, hint),
    so fields of one row share a line however long their captions or hints are. Flex rows align on the bottom. */
 :is(.row, .action-strip):has(> label > :is(input, select)) { align-items: end !important; }
-:is(.form-grid, form.grid, .grid, .field-grid, .vote-rule-template):has(> label > :is(input, select)) {
+:is(.form-grid, form.grid, .grid, .field-grid, .vote-rule-template, .active-roster-form):has(> label > :is(input, select)) {
   align-items: start !important;
 }
-:is(.form-grid, form.grid, .grid, .field-grid, .vote-rule-template):has(> label > :is(input, select)) > label {
+:is(.form-grid, form.grid, .grid, .field-grid, .vote-rule-template, .active-roster-form):has(> label > :is(input, select)) > label {
   display: grid !important; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; align-content: start;
 }
-:is(.form-grid, form.grid, .grid, .field-grid, .vote-rule-template):has(> label > :is(input, select)) > :not(label) {
+:is(.form-grid, form.grid, .grid, .field-grid, .vote-rule-template, .active-roster-form):has(> label > :is(input, select)) > :not(label) {
   grid-row: span 3; align-self: end;
 }
-:is(.form-grid, form.grid, .grid, .field-grid, .vote-rule-template):has(> label > :is(input, select)) > label:has(> :is(input[type="checkbox"], input[type="radio"])):not(:has(> :is(select, textarea, input:not([type="checkbox"]):not([type="radio"])))) {
-  display: flex !important; grid-template-rows: none; align-items: center; align-self: end; gap: 8px; min-height: var(--vx-control-md); padding-top: 0 !important;
+:is(.form-grid, form.grid, .grid, .field-grid, .vote-rule-template, .active-roster-form):has(> label > :is(input, select)) > label:has(> :is(input[type="checkbox"], input[type="radio"])):not(:has(> :is(select, textarea, input:not([type="checkbox"]):not([type="radio"])))) {
+  display: flex !important; grid-template-rows: none; align-items: center; align-self: center; gap: 8px; min-height: var(--vx-control-md); padding-top: 0 !important; transform: translateY(6px);
 }
 :is(.form-grid, form.grid, .grid, .row, .field-grid) > label:has(> input[type="checkbox"]):not(:has(> :is(select, input:not([type="checkbox"])))) {
   display: flex !important; align-items: center; gap: 8px; min-height: var(--vx-control-md); padding-top: 0 !important;

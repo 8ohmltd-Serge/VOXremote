@@ -236,6 +236,7 @@ function svgFor(annotation) {
 
 export function minimizeDocumentViewer() {
   if (!current?.presentation) return;
+  current.root.querySelector(".document-viewer")?.classList.remove("is-document-expanded");
   if (documentFullscreenOwned && document.fullscreenElement === document.documentElement) void document.exitFullscreen?.();
   documentFullscreenOwned = false;
   current.minimized = true;
@@ -245,7 +246,11 @@ export function minimizeDocumentViewer() {
 }
 
 export function expandPresentationViewer(presentationId) {
-  if (!current?.minimized || current.presentation?.id !== presentationId) return false;
+  if (current?.presentation?.id !== presentationId) return false;
+  if (!current.minimized) {
+    current.root.querySelector('[data-viewer="close"]')?.focus({ preventScroll: true });
+    return true;
+  }
   current.minimized = false;
   current.root.hidden = false;
   current.root.querySelector('[data-viewer="close"]')?.focus();
@@ -947,7 +952,7 @@ export async function openDocumentViewer({ api, document: item, presentation = n
     pointerState: null,
     pointer: { cursor: root.querySelector("[data-pointer-cursor]"), visible: false, shown: null, target: null,
       raf: null, idle: null, timer: null, busy: false, next: null, sentAt: 0, lastTap: null },
-    renderToken: 0, text: null, pendingAnnotations: new Map(), pendingSequence: 0, opener };
+    renderToken: 0, text: null, pendingAnnotations: new Map(), pendingErases: new Set(), pendingSequence: 0, opener };
   current = viewer;
   const closeButton = root.querySelector('[data-viewer="close"]');
   root.querySelector('[data-viewer="close"]').addEventListener("click", () => {
@@ -1153,8 +1158,13 @@ export async function openDocumentViewer({ api, document: item, presentation = n
       if (viewer.canAnnotate && annotation && (annotation.authorId === viewer.userId || viewer.canModerate) &&
           viewer.tool === "eraser") {
         event.preventDefault();
+        if (viewer.pendingErases.has(annotation.id)) return;
+        viewer.pendingErases.add(annotation.id);
         viewer.api.delete(viewer.sceneBase + "/annotations/" + annotation.id)
-          .then(() => refreshScene(viewer)).catch((error) => viewerError(viewer, error.message));
+          .catch((error) => { if (error.status !== 404) throw error; })
+          .then(() => refreshScene(viewer))
+          .catch((error) => viewerError(viewer, error.message))
+          .finally(() => viewer.pendingErases.delete(annotation.id));
         return;
       }
       if (viewer.canAnnotate && annotation?.authorId === viewer.userId &&

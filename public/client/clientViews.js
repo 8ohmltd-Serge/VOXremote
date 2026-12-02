@@ -1,5 +1,7 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
-import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.8.49";
+import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
+  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.15-list";
+import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import {
   $, $$, sleep, SESSION_KEY, HANDOFF_KEY, AUTH_TOKEN_KEY, CAMERA_AUTO_KEY, MICROPHONE_AUTO_KEY,
   MEDIA_DEVICE_KEY, TRANSLATION_VOLUME_KEY, CLIENT_BUILD, interfaceLocale, uiText, BUILD_RELOAD_KEY,
@@ -42,7 +44,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.8.49";
+} from "./app.js?v=0.9.15-list";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -110,6 +112,12 @@ function renderPage() {
       restoreDraftFocus = { start: draftInput.selectionStart, end: draftInput.selectionEnd };
     }
   }
+  const oldChatLog = state.activeTab === "chat" && draftInput?.dataset.sessionId === state.activeChatId
+    ? $("#pageContent .chat-log") : null;
+  const chatScroll = oldChatLog ? {
+    top: oldChatLog.scrollTop,
+    nearEnd: oldChatLog.scrollHeight - oldChatLog.scrollTop - oldChatLog.clientHeight < 48,
+  } : null;
   const page = $("#pageContent");
   for (const video of page.querySelectorAll("[data-room-control-viewer]")) {
     video._controlHls?.destroy();
@@ -153,7 +161,11 @@ function renderPage() {
     }
   }
   if (state.activeTab === "translation") page.innerHTML = translationHtml();
-  if (state.activeTab === "chat") page.innerHTML = chatHtml();
+  if (state.activeTab === "chat") {
+    page.innerHTML = chatHtml();
+    const log = page.querySelector(".chat-log");
+    if (log) log.scrollTop = chatScroll && !chatScroll.nearEnd ? chatScroll.top : log.scrollHeight;
+  }
   if (state.activeTab === "operations") {
     page.innerHTML = operationsHtml();
     updateSignagePreviews();
@@ -246,65 +258,15 @@ function updateNavigationVisibility() {
   });
 }
 
-// Same border contract as the designer and /control-panel/: a state field overrides the element field,
-// an unset one inherits it; "double" needs at least 3 px, "none" draws no border.
-const ROOM_CONTROL_BORDER_STYLES = new Set(["solid", "double", "dashed", "dotted", "none"]);
-function roomControlBorderVars(item, selected = null) {
-  const pick = (key) => selected?.[key] ?? item[key];
-  const color = validControlColor(pick("borderColor")) ? pick("borderColor") : "var(--vx-line,#d9d3cc)";
-  const radius = Number.isInteger(pick("borderRadius")) && pick("borderRadius") >= 0 && pick("borderRadius") <= 32 ? pick("borderRadius") : 8;
-  const kind = ROOM_CONTROL_BORDER_STYLES.has(pick("borderStyle")) ? pick("borderStyle") : "solid";
-  const width = Number.isInteger(pick("borderWidth")) && pick("borderWidth") >= 0 && pick("borderWidth") <= 12 ? pick("borderWidth") : 1;
-  const invisible = kind === "none" || width === 0 || validControlColor(color) && color.slice(7).toUpperCase() === "00";
-  return `--control-border:${invisible ? "transparent" : color};--control-radius:${radius}px;` +
-    `--control-border-style:${invisible ? "none" : kind};--control-border-width:${invisible ? 0 : kind === "double" ? Math.max(3, width) : width}px;`;
-}
-function roomControlEffectiveItem(project, item) {
-  const override = project.overrides?.[item.id];
-  if (!override) return item;
-  return { ...item, ...(override.base ?? {}), ...(item.states ? { states: item.states.map((entry, index) => ({
-    ...entry, ...(override.allStates ?? {}), ...(override.states?.[index] ?? {}) })) } : {}) };
-}
 function roomControlText(project, item, value, selected = null) {
   const runtime = project.labels?.[item.id];
   const template = String(runtime ?? selected?.label ?? item.label ?? "");
   return template.includes("{{value}}") ? template.replaceAll("{{value}}", value == null ? "" : String(value)) : template;
 }
-// Text and icon are placed like the panel designer places them: each on its own
-// anchor inside the tile, or the icon in the text's flow when it goes "before the text".
-function roomControlPlace(item, prefix) {
-  const number = (key, low, high) => { const value = Number(item[`${prefix}${key}`]);
-    return Number.isFinite(value) ? Math.max(low, Math.min(high, value)) : 0; };
-  if (item[`${prefix}AlignMode`] === "absolute") {
-    return `position:absolute;left:${number("OffsetX", 0, 100)}%;top:${number("OffsetY", 0, 100)}%;right:auto;bottom:auto;transform:none;`;
-  }
-  const x = ["left", "center", "right"].includes(item[`${prefix}AlignX`]) ? item[`${prefix}AlignX`] : "center";
-  const y = ["top", "center", "bottom"].includes(item[`${prefix}AlignY`]) ? item[`${prefix}AlignY`] : "center";
-  const left = number("PaddingLeft", 0, 50), right = number("PaddingRight", 0, 50);
-  const top = number("PaddingTop", 0, 50), bottom = number("PaddingBottom", 0, 50);
-  return `position:absolute;left:${x === "left" ? `${left}%` : x === "right" ? "auto" : `${50 + (left - right) / 2}%`};` +
-    `right:${x === "right" ? `${right}%` : "auto"};` +
-    `top:${y === "top" ? `${top}%` : y === "bottom" ? "auto" : `${50 + (top - bottom) / 2}%`};` +
-    `bottom:${y === "bottom" ? `${bottom}%` : "auto"};max-width:${100 - left - right}%;max-height:${100 - top - bottom}%;` +
-    `text-align:${x};transform:translate(${x === "center" ? "-50%" : "0"},${y === "center" ? "-50%" : "0"});`;
-}
 // "Касание на заливке": a fully transparent fill passes the touch to the element below.
 function roomControlTransparentFill(color) {
   return !validControlColor(color) || color.length === 9 && color.slice(7).toLowerCase() === "00";
 }
-function roomControlIconSize(item) {
-  return Number.isInteger(item.imageSize) && item.imageSize > 0 && item.imageSize <= 100
-    ? `width:auto;height:${item.imageSize}%;max-width:100%;max-height:none;` : "";
-}
-function roomControlTextEffect(item, selected = null) {
-  const effect = selected?.textEffect ?? item.textEffect ?? "none";
-  const color = validControlColor(selected?.textEffectColor ?? item.textEffectColor)
-    ? selected?.textEffectColor ?? item.textEffectColor : "#000000B3";
-  return effect === "shadow" ? `text-shadow:0 2px 4px ${color};`
-    : effect === "outline" ? `text-shadow:-1px -1px 0 ${color},1px -1px 0 ${color},-1px 1px 0 ${color},1px 1px 0 ${color};`
-      : effect === "glow" ? `text-shadow:0 0 6px ${color},0 0 12px ${color};` : "";
-}
-
 function roomControlCompound(item, value) {
   const entries = item.type === "keypad" ? item.keys ?? [] : item.buttons ?? [];
   const columns = item.type === "keypad" ? item.keypadColumns ?? 3 :
@@ -312,13 +274,17 @@ function roomControlCompound(item, value) {
   const buttons = entries.map((entry) => {
     const enabled = Boolean(value && typeof value === "object" && value[entry.id]);
     const state = item.states?.[Number(enabled)] ?? {};
-    const icon = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(entry.icon ?? "")
-      ? `<img src="${escapeHtml(entry.icon)}" alt="">` : "";
+    const visual = { ...item, ...state };
+    const currentIcon = state.icon || entry.icon;
+    const iconSource = currentIcon || item.states?.find((candidate) => candidate.icon)?.icon;
+    const flow = visual.imageAlignMode === "before-text";
+    const icon = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(iconSource ?? "")
+      ? `<img class="room-control-icon" src="${escapeHtml(iconSource)}" alt=""${currentIcon ? "" : " hidden"} style="${flow ? "" : roomControlPlace(visual, "image")}${roomControlIconSize(visual)}object-fit:${visual.imageScale ?? "contain"};">` : "";
     const color = validControlColor(state.color) ? state.color : "#eee";
     const ink = validControlColor(state.fontColor) ? state.fontColor : "#111";
-    return `<button type="button" data-room-control-sub="${escapeHtml(item.id)}" data-sub-id="${escapeHtml(entry.id)}"
+    return `<button type="button" class="${flow ? "is-flow" : "is-placed"}" data-room-control-sub="${escapeHtml(item.id)}" data-sub-id="${escapeHtml(entry.id)}"
       aria-label="${escapeHtml(`${item.label || item.id}: ${entry.label}`)}" aria-pressed="${enabled}"
-      style="background:${color};color:${ink}">${icon}<span>${escapeHtml(entry.label)}</span></button>`;
+      style="background:${color};color:${ink};${roomControlBorderVars(item, state)}${roomControlTextEffect(item, state)}${Number.isInteger(state.fontSize) ? `font-size:${state.fontSize}px;` : ""}">${icon}<span${flow ? "" : ` style="${roomControlPlace(visual, "text")}"`}>${escapeHtml(entry.label)}</span></button>`;
   }).join("");
   return `<div class="room-control-compound" style="grid-template-columns:repeat(${columns},minmax(0,1fr))" data-compound-id="${escapeHtml(item.id)}">${buttons}</div>`;
 }
@@ -345,14 +311,22 @@ function roomControlSpecial(item, value) {
   return `<div class="room-control-dpad mode-${mode}" data-room-control-dpad="${escapeHtml(item.id)}" style="${colors}">${directions.map((direction) => `<button type="button" data-room-control-direction="${direction}" aria-label="${direction}">${glyphs[direction]}</button>`).join("")}</div>`;
 }
 
+function roomControlBackground(background) {
+  if (background?.type === "image" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(background.image ?? "")) {
+    const size = background.stretch === "none" ? "auto" : background.stretch === "full" ? "100% 100%" : "cover";
+    return `background:url("${background.image}") center / ${size} no-repeat;`;
+  }
+  if (background?.type === "gradient") return `background:linear-gradient(135deg,${validControlColor(background.color) ? background.color : "#fff"},${validControlColor(background.colorEnd) ? background.colorEnd : "#fff"});`;
+  return `background:${validControlColor(background?.color) ? background.color : "#f4f2ef"};`;
+}
+
 export function roomControlHtml() {
   const project = state.roomControl;
   if (!project) return `${pageHead("Управление залом", "Для этого зала нет опубликованной панели")}`;
   const pages = project.panel.pages ?? [{ id: "main", title: "Главная" }];
   const selectedPage = pages.find((page) => page.id === state.roomControlPageId) ?? pages[0];
   const popupPage = pages.find((page) => page.id === state.roomControlPopupId && page.type === "popup");
-  const controls = project.panel.controls.filter((item) => (item.pageId ?? "main") === selectedPage.id)
-    .map((item, index) => {
+  const renderControl = (item, index) => {
     item = roomControlEffectiveItem(project, item);
     const value = project.state?.[item.stateKey];
     const layout = item.layout ?? { x: 0, y: index, w: 6, h: 1 };
@@ -362,28 +336,38 @@ export function roomControlHtml() {
     const selectedState = item.states?.find((entry) => entry.value === value ||
       typeof value === "boolean" && typeof entry.value === "number" && entry.value === Number(value));
     const iconSource = selectedState?.icon || item.icon;
-    const textAlignX = ["left", "center", "right"].includes(item.textAlignX) ? item.textAlignX : "center";
-    const textAlignY = ["top", "center", "bottom"].includes(item.textAlignY) ? item.textAlignY : "center";
-    const imageAlignX = ["left", "center", "right"].includes(item.imageAlignX) ? item.imageAlignX : "center";
-    const imageAlignY = ["top", "center", "bottom"].includes(item.imageAlignY) ? item.imageAlignY : "center";
+    const visual = { ...item, ...selectedState };
+    const textAlignX = ["left", "center", "right"].includes(visual.textAlignX) ? visual.textAlignX : "center";
+    const textAlignY = ["top", "center", "bottom"].includes(visual.textAlignY) ? visual.textAlignY : "center";
+    const imageAlignX = ["left", "center", "right"].includes(visual.imageAlignX) ? visual.imageAlignX : "center";
+    const imageAlignY = ["top", "center", "bottom"].includes(visual.imageAlignY) ? visual.imageAlignY : "center";
     const textPlacement = `text-align:${textAlignX};justify-content:${textAlignX === "left" ? "flex-start" : textAlignX === "right" ? "flex-end" : "center"};align-items:${textAlignY === "top" ? "flex-start" : textAlignY === "bottom" ? "flex-end" : "center"};`;
     const imagePlacement = `object-position:${imageAlignX} ${imageAlignY};align-self:${imageAlignY === "top" ? "flex-start" : imageAlignY === "bottom" ? "flex-end" : "center"};${imageAlignX === "left" ? "margin-right:auto;" : imageAlignX === "right" ? "margin-left:auto;" : "margin-left:auto;margin-right:auto;"}`;
     const icon = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(iconSource ?? "")
       ? `<img class="room-control-icon" style="${imagePlacement}" src="${escapeHtml(iconSource)}" alt="">` : "";
     // Labels and buttons: the designer's own placement (see roomControlPlace).
-    const inFlow = item.imageAlignMode === "before-text";
+    const inFlow = visual.imageAlignMode === "before-text";
     const placed = (text) => {
       // A state icon can appear later (roomControlEvents paints it): keep its placed, hidden slot.
       const image = icon || item.states?.some((entry) => entry.icon) || item.hover?.icon
-        ? `<img class="room-control-icon" style="${inFlow ? "" : roomControlPlace(item, "image")}${roomControlIconSize(item)}"${icon ? ` src="${escapeHtml(iconSource)}"` : " hidden"} alt="">` : "";
-      return `${image}<span${inFlow ? "" : ` style="${roomControlPlace(item, "text")}"`}>${escapeHtml(text)}</span>`;
+        ? `<img class="room-control-icon" style="${inFlow ? "" : roomControlPlace(visual, "image")}${roomControlIconSize(visual)}"${icon ? ` src="${escapeHtml(iconSource)}"` : " hidden"} alt="">` : "";
+      return `${image}<span${inFlow ? "" : ` style="${roomControlPlace(visual, "text")}"`}>${escapeHtml(text)}</span>`;
     };
     const flowClass = inFlow ? " is-flow" : " is-placed";
-    const background = validControlColor(item.backgroundColor) ? item.backgroundColor : null;
+    const background = validControlColor(visual.backgroundColor) ? visual.backgroundColor : null;
     const passiveStyle = `${textPlacement}${background ? `background-color:${background};` : ""}${roomControlTextEffect(item)}`;
     if (item.type === "label") return `<div class="room-control-tile room-control-passive"${geometry}><div class="room-control-content${flowClass}" style="${passiveStyle}">${placed(roomControlText(project, item, value))}</div></div>`;
     if (item.type === "image") return `<div class="room-control-tile room-control-passive"${geometry}><div class="room-control-content" style="${passiveStyle}">${icon || escapeHtml(item.label)}</div></div>`;
     if (item.type === "viewer") return `<div class="room-control-tile room-control-viewer"${geometry}><video data-room-control-viewer="${escapeHtml(item.id)}" muted autoplay playsinline aria-label="${escapeHtml(item.label)}"></video><span>${escapeHtml(item.label)}</span></div>`;
+    if (item.type === "list") {
+      const entries = item.listMode === "dynamic" ? value?.items ?? [] : value?.items ?? item.listItems ?? [];
+      const rows = Math.max(1, Math.min(12, Number(item.listRows) || 4));
+      const columns = Math.max(1, Math.min(12, Number(item.listColumns) || 1));
+      const orientation = item.listOrientation === "horizontal" ? "horizontal" : "vertical";
+      const listStyle = `--list-rows:${rows};--list-columns:${columns};${roomControlBorderVars(item)}` +
+        `${validControlColor(item.backgroundColor) ? `background-color:${item.backgroundColor};` : ""}`;
+      return `<div class="room-control-tile"${geometry}><div class="room-control-list ${orientation}" data-room-control-list="${escapeHtml(item.id)}" role="group" aria-label="${escapeHtml(item.label || "Список")}" style="${listStyle}">${entries.map((entry) => roomControlListItemHtml(item, entry)).join("") || `<span class="room-control-list-empty">Список пуст</span>`}</div></div>`;
+    }
     if (item.type === "text-input") return `<div class="room-control-tile"${geometry}><input class="room-control-text-input" data-room-control-text="${escapeHtml(item.id)}" type="text" value="${escapeHtml(value ?? "")}" placeholder="${escapeHtml(item.placeholder ?? "")}" aria-label="${escapeHtml(item.label || item.id)}"></div>`;
     const tileMin = Number.isFinite(Number(item.min)) ? Number(item.min) : 0;
     const tileMax = Number.isFinite(Number(item.max)) ? Number(item.max) : 100;
@@ -399,50 +383,14 @@ export function roomControlHtml() {
       Number.isInteger(fontSize) ? `font-size:${fontSize}px` : "", roomControlTextEffect(item, selectedState)].filter(Boolean).join(";");
     const passFill = item.hit === "touch-on-fill" && roomControlTransparentFill(selectedState?.color);
     return `<div class="room-control-tile${passFill ? " fill-passthrough" : ""}"${geometry}><button type="button" class="room-control-button${flowClass}" data-room-control-button="${escapeHtml(item.id)}" data-hit="${escapeHtml(item.hit ?? "bounding-box")}" aria-pressed="${Boolean(value)}"${style ? ` style="${style}"` : ""}>${placed(roomControlText(project, item, value, selectedState))}${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</button></div>`;
-  }).join("");
+  };
+  const controls = project.panel.controls.filter((item) => (item.pageId ?? "main") === selectedPage.id)
+    .map(renderControl).join("");
   const percent = (value, fallback) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : fallback;
-  const popupControls = popupPage ? project.panel.controls.filter((item) => item.pageId === popupPage.id).map((item, index) => {
-    item = roomControlEffectiveItem(project, item);
-    const rawLayout = item.layout ?? {};
-    const layout = { x: percent(rawLayout.x, 0), y: percent(rawLayout.y, (index * 12) % 100),
-      w: percent(rawLayout.w, 50), h: percent(rawLayout.h, 12) };
-    const sliderMin = Number.isFinite(Number(item.min)) ? Number(item.min) : 0;
-    const sliderMax = Number.isFinite(Number(item.max)) ? Number(item.max) : 100;
-    const textX = ["left", "center", "right"].includes(item.textAlignX) ? item.textAlignX : "center";
-    const textY = ["top", "center", "bottom"].includes(item.textAlignY) ? item.textAlignY : "center";
-    const imageX = ["left", "center", "right"].includes(item.imageAlignX) ? item.imageAlignX : "center";
-    const imageY = ["top", "center", "bottom"].includes(item.imageAlignY) ? item.imageAlignY : "center";
-    const justify = textX === "left" ? "flex-start" : textX === "right" ? "flex-end" : "center";
-    const align = textY === "top" ? "flex-start" : textY === "bottom" ? "flex-end" : "center";
-    const popupState = item.states?.find((entry) => entry.value === project.state?.[item.stateKey]);
-    const style = `left:${layout.x}%;top:${layout.y}%;width:${layout.w}%;height:${layout.h}%;z-index:${Number.isInteger(item.z) ? item.z : 0};${roomControlBorderVars(item, popupState)}`;
-    if (item.type === "label") {
-      const icon = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(item.icon ?? "")
-        ? `<img src="${escapeHtml(item.icon)}" alt="">` : "";
-      return `<div class="room-control-popup-item" style="${style}display:flex;text-align:${textX};justify-content:${justify};align-items:${align};${roomControlTextEffect(item)}">${icon}<span>${escapeHtml(roomControlText(project, item, project.state?.[item.stateKey]))}</span></div>`;
-    }
-    if (item.type === "image") {
-      const image = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(item.icon ?? "")
-        ? `<img style="object-position:${imageX} ${imageY};align-self:${imageY === "top" ? "flex-start" : imageY === "bottom" ? "flex-end" : "center"};${imageX === "left" ? "margin-right:auto;" : imageX === "right" ? "margin-left:auto;" : "margin-left:auto;margin-right:auto;"}" src="${escapeHtml(item.icon)}" alt="${escapeHtml(item.label)}">` : escapeHtml(item.label);
-      return `<div class="room-control-popup-item" style="${style}display:flex;justify-content:${justify};align-items:${align};">${image}</div>`;
-    }
-    if (item.type === "viewer") return `<div class="room-control-popup-item" style="${style}"><video data-room-control-viewer="${escapeHtml(item.id)}" muted autoplay playsinline aria-label="${escapeHtml(item.label)}"></video></div>`;
-    if (item.type === "text-input") return `<div class="room-control-popup-item" style="${style};padding:0"><input class="room-control-text-input" data-room-control-text="${escapeHtml(item.id)}" type="text" value="${escapeHtml(project.state?.[item.stateKey] ?? "")}" placeholder="${escapeHtml(item.placeholder ?? "")}" aria-label="${escapeHtml(item.label || item.id)}"></div>`;
-    if (item.type === "slider") return `<label class="room-control-popup-item" style="${style}">${escapeHtml(item.label)}<input type="range" min="${sliderMin}" max="${sliderMax}" value="${Number.isFinite(project.state?.[item.stateKey]) ? project.state[item.stateKey] : sliderMin}" data-room-control-slider="${escapeHtml(item.id)}"></label>`;
-    if (["circular-level", "dpad"].includes(item.type)) return `<div class="room-control-popup-item" style="${style};padding:0">${roomControlSpecial(item, project.state?.[item.stateKey])}</div>`;
-    if (["keypad", "updown"].includes(item.type)) return `<div class="room-control-popup-item" style="${style};padding:0">${roomControlCompound(item, project.state?.[item.stateKey])}</div>`;
-    const selected = item.states?.find((entry) => entry.value === project.state?.[item.stateKey]);
-    const color = validControlColor(selected?.color) ? selected.color : "";
-    const ink = validControlColor(selected?.fontColor) ? selected.fontColor : item.fontColor;
-    return `<button type="button" class="room-control-popup-item" style="${style}text-align:${textX};justify-content:${justify};align-items:${align};${color ? `background:${color};` : ""}${validControlColor(ink) ? `color:${ink};` : ""}${roomControlTextEffect(item, selected)}" data-room-control-button="${escapeHtml(item.id)}" data-hit="${escapeHtml(item.hit ?? "bounding-box")}" aria-pressed="${Boolean(project.state?.[item.stateKey])}">${escapeHtml(roomControlText(project, item, project.state?.[item.stateKey], selected))}</button>`;
-  }).join("") : "";
-  const popupBackground = popupPage?.background?.type === "image" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(popupPage.background?.image ?? "")
-    ? `background-image:url("${popupPage.background.image}");background-position:center;background-size:cover;`
-    : popupPage?.background?.type === "gradient"
-      ? `background:linear-gradient(135deg,${validControlColor(popupPage.background.color) ? popupPage.background.color : "#fff"},${validControlColor(popupPage.background.colorEnd) ? popupPage.background.colorEnd : "#fff"});`
-      : `background:${validControlColor(popupPage?.background?.color) ? popupPage.background.color : "#fff"};`;
-  const popup = popupPage ? `<div class="room-control-popup-backdrop"><section class="room-control-popup" role="dialog" aria-modal="true" aria-label="${escapeHtml(popupPage.title)}" style="border-color:${validControlColor(popupPage.borderColor) ? popupPage.borderColor : "var(--vx-line,#d9d3cc)"};border-radius:${Number.isInteger(popupPage.borderRadius) && popupPage.borderRadius >= 0 && popupPage.borderRadius <= 32 ? popupPage.borderRadius : 12}px"><button type="button" class="room-control-popup-close" data-room-control-popup-close="${escapeHtml(popupPage.id)}" autofocus>Закрыть</button><div class="room-control-popup-canvas" style="${popupBackground}">${popupControls}</div></section></div>` : "";
-  return `${pageHead("Управление залом", `${escapeHtml(project.panel.title)} · версия ${project.version}`)}<article class="panel panel-pad"><h4 class="panel-title">${escapeHtml(selectedPage.title)}</h4><div class="room-control-actions is-layout" style="--control-columns:${project.panel.grid?.columns ?? 12}">${controls}</div><p class="room-control-feedback" role="status" aria-live="polite"></p></article>${popup}`;
+  const popupControls = popupPage ? project.panel.controls.filter((item) => item.pageId === popupPage.id).map(renderControl).join("") : "";
+  const popupBackground = roomControlBackground(popupPage?.background ?? { type: "solid", color: "#fff" });
+  const popup = popupPage ? `<div class="room-control-popup-backdrop${popupPage.overlay ? " is-modal" : ""}" data-room-control-popup-id="${escapeHtml(popupPage.id)}"><section class="room-control-popup" role="${popupPage.overlay ? "dialog" : "region"}"${popupPage.overlay ? ' aria-modal="true"' : ""} aria-label="${escapeHtml(popupPage.title)}" style="left:${percent(popupPage.x, 25)}%;top:${percent(popupPage.y, 20)}%;width:${percent(popupPage.w, 50)}%;height:${percent(popupPage.h, 60)}%;border-color:${validControlColor(popupPage.borderColor) ? popupPage.borderColor : "var(--vx-line,#d9d3cc)"};border-radius:${Number.isInteger(popupPage.borderRadius) && popupPage.borderRadius >= 0 && popupPage.borderRadius <= 32 ? popupPage.borderRadius : 12}px"><div class="room-control-popup-canvas" style="${popupBackground}">${popupControls}</div></section></div>` : "";
+  return `${pageHead("Управление залом", `${escapeHtml(project.panel.title)} · версия ${project.version}`)}<article class="panel panel-pad"><h4 class="panel-title">${escapeHtml(selectedPage.title)}</h4><div class="room-control-actions is-layout" style="--control-columns:${project.panel.grid?.columns ?? 12};${roomControlBackground(selectedPage.background ?? project.panel.background)}">${controls}${popup}</div><p class="room-control-feedback" role="status" aria-live="polite"></p></article>`;
 }
 
 let controlViewerRefreshTimer = null;
@@ -668,12 +616,37 @@ function updateVoteCountdowns() {
 
 function voteOutcomeLabel(vote) {
   const outcome = vote?.outcome ?? vote?.finalResult?.outcome;
+  const winnerIds = vote?.finalResult?.winnerOptionIds?.length
+    ? vote.finalResult.winnerOptionIds : vote?.finalResult?.winnerOptionId ? [vote.finalResult.winnerOptionId] : [];
+  const choices = (vote?.options ?? []).filter((option) => winnerIds.includes(option.id)).map((option) => option.label);
+  const standardChoices = (vote?.options ?? []).every((option) =>
+    ["за", "против", "воздержался"].includes(String(option.label).trim().toLocaleLowerCase("ru-RU")));
+  if (["accepted", "determined"].includes(outcome) && !standardChoices && choices.length) {
+    return `Результат определён: ${choices.join(", ")}`;
+  }
+  if (outcome === "rejected") return "Решение не принято: порог принятия не достигнут";
   return VOTE_OUTCOME_LABELS[outcome] ?? (vote?.status === "closed" ? "Голосование завершено" : "Идёт голосование");
 }
 
+function voteOptionColor(option) {
+  if (/^#[0-9a-fA-F]{6}$/.test(option.color ?? "")) return option.color;
+  return { "за": "#2e8b57", "против": "#c83d38", "воздержался": "#d5a51f" }
+    [String(option.label ?? "").trim().toLocaleLowerCase("ru-RU")] ?? null;
+}
+
 function voteOptionSwatch(option) {
-  return /^#[0-9a-fA-F]{6}$/.test(option.color ?? "")
-    ? `<i class="vote-option-swatch" style="background-color:${option.color}" aria-hidden="true"></i>` : "";
+  const color = voteOptionColor(option);
+  return color ? `<i class="vote-option-swatch" style="background-color:${color}" aria-hidden="true"></i>` : "";
+}
+
+function voteOptionButtonStyle(option) {
+  const color = voteOptionColor(option);
+  if (!color) return "";
+  const channels = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  const ink = (luminance + 0.05) / 0.05 >= 4.5 ? "#000000" : "#ffffff";
+  return ` style="background-color:${color};border-color:${color};color:${ink}"`;
 }
 
 function conferenceVoteCard(vote, heading) {
@@ -686,11 +659,11 @@ function conferenceVoteCard(vote, heading) {
     const canChoose = (!vote.ballotType || vote.ballotType === "single") && vote.status === "open" && isEligibleForVote(vote) && !selectedOptionId && !vote.hasVoted;
     const selected = selectedOptionId === option.id;
     const semantic = { "за": "vote-for", "против": "vote-against", "воздержался": "vote-abstain" }[String(option.label).trim().toLocaleLowerCase("ru-RU")] ?? "vote-other";
-    return `<div class="option-row ${semantic} ${selected ? "selected" : ""}"><span>${voteOptionSwatch(option)}${escapeHtml(option.label)}${selected ? '<small class="selected-vote-label">✓ Ваш выбор принят</small>' : ""}${voters ? `<small class="voter-names">${escapeHtml(voters)}</small>` : ""}</span><strong>${vote.results?.[option.id] ?? 0}</strong>${canChoose && (!pendingOptionId || pendingOptionId === option.id) ? `<button class="button vote-choice ${semantic}" aria-pressed="${selected}" data-action="cast-vote" data-vote-id="${vote.id}" data-option-id="${option.id}" ${pendingOptionId ? "disabled" : ""}>${pendingOptionId ? "Отправляем…" : "Выбрать"}</button>` : ""}</div>`;
+    return `<div class="option-row ${semantic} ${selected ? "selected" : ""}"><span>${voteOptionSwatch(option)}${escapeHtml(option.label)}${selected ? '<small class="selected-vote-label">✓ Ваш выбор принят</small>' : ""}${voters ? `<small class="voter-names">${escapeHtml(voters)}</small>` : ""}</span><strong>${vote.results?.[option.id] ?? 0}</strong>${canChoose && (!pendingOptionId || pendingOptionId === option.id) ? `<button class="button vote-choice ${semantic}"${voteOptionButtonStyle(option)} aria-pressed="${selected}" data-action="cast-vote" data-vote-id="${vote.id}" data-option-id="${option.id}" ${pendingOptionId ? "disabled" : ""}>${pendingOptionId ? "Отправляем…" : "Выбрать"}</button>` : ""}</div>`;
   }).join("");
   const summary = vote.electorateSummary ?? {};
   const ballot = vote.status === "open" && isEligibleForVote(vote) && !vote.hasVoted ? advancedBallot(vote) : "";
-  return `<article class="vote-detail ${vote.status === "open" ? "active-vote" : "vote-result"}"><div class="vote-card-top"><h4 class="panel-title">${heading}</h4>${voteTimer(vote, remaining)}</div><h3 class="vote-question">${escapeHtml(vote.topic ?? vote.question)}</h3><p>${escapeHtml(vote.question)}</p>${vote.status === "closed" ? `<p class="vote-outcome"><strong>Результат:</strong> ${escapeHtml(voteOutcomeLabel(vote))}</p>` : ""}<p>Приглашены: ${summary.invitedEligible ?? "—"} · Подключены: ${summary.connectedNow ?? summary.connectedAtOpen ?? "—"} · Проголосовали: ${summary.ballotsCast ?? vote.ballotsCast ?? 0} · Не проголосовали: ${summary.notVoted ?? "—"}</p>${vote.hasVoted ? '<p class="selected-vote-label">Ваш голос принят</p>' : ""}${ballot || options}</article>`;
+  return `<article class="vote-detail ${vote.status === "open" ? "active-vote" : "vote-result"}"><div class="vote-card-top"><h4 class="panel-title">${heading}</h4>${voteTimer(vote, remaining)}</div><h3 class="vote-question">${escapeHtml(vote.topic ?? vote.question)}</h3><p>${escapeHtml(vote.question)}</p>${vote.status === "closed" ? `<p class="vote-outcome"><strong>${escapeHtml(voteOutcomeLabel(vote))}</strong></p>` : ""}<p>Приглашены: ${summary.invitedEligible ?? "—"} · Подключены: ${summary.connectedNow ?? summary.connectedAtOpen ?? "—"} · Проголосовали: ${summary.ballotsCast ?? vote.ballotsCast ?? 0} · Не проголосовали: ${summary.notVoted ?? "—"}</p>${vote.hasVoted ? '<p class="selected-vote-label">Ваш голос принят</p>' : ""}${ballot || options}</article>`;
 }
 
 // Compact action buttons: icon + label; the label hides in narrow blocks (container queries in refresh.css),
@@ -914,11 +887,9 @@ async function syncSecretaryTurn() {
   const signature = speakerIds.join("|");
   if (signature === (state.secretarySpeakerSignature ?? "")) return;
   const previous = state.secretaryEditor;
-  await saveSecretaryTranscript();
-  // Characters typed while the PUT was in flight belong to the old turn.
-  for (let attempt = 0; attempt < 3 && previous.dirty && state.secretaryEditor === previous; attempt += 1) {
-    await saveSecretaryTranscript();
-  }
+  // Characters typed while a PUT is in flight still belong to the old turn.
+  // Do not replace its editor until the last submitted value is confirmed.
+  await flushSecretaryTranscript();
   state.secretarySpeakerSignature = signature;
   if (!speakerIds.length) {
     // Nobody is speaking: the last turn stays open so its final sentence can
@@ -1004,10 +975,28 @@ async function saveSecretaryTranscript() {
     const index = state.protocol.transcriptBlocks.findIndex((item) => item.turnId === editor.turnId);
     if (index < 0) state.protocol.transcriptBlocks.push(saved);
     else state.protocol.transcriptBlocks[index] = saved;
+    if (!editor.dirty) {
+      try {
+        const key = `vox-secretary-unsaved:${state.profile.meetingId}:${editor.turnId}`;
+        if (JSON.parse(localStorage.getItem(key) || "null")?.turnId === editor.turnId) localStorage.removeItem(key);
+      } catch (_) { /* storage can be unavailable; the confirmed save still stands */ }
+    }
   })();
   state.secretarySavePending = pending;
   try { await pending; }
   finally { if (state.secretarySavePending === pending) state.secretarySavePending = null; }
+}
+
+async function flushSecretaryTranscript() {
+  const editor = state.secretaryEditor;
+  if (state.profile?.role !== "secretary" || !editor?.dirty || !editor.turnId) return;
+  const text = editor.cleared ? [editor.base, editor.value].filter(Boolean).join("\n") : editor.value;
+  if (!text.trim()) return;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await saveSecretaryTranscript();
+    if (state.secretaryEditor !== editor || !editor.dirty) return;
+  }
+  throw new Error("Последние изменения стенограммы ещё не сохранены. Повторите сохранение или скопируйте текст.");
 }
 
 async function saveSecretaryEditor() {
@@ -1376,7 +1365,18 @@ function ucShareRequestsHtml() {
   }).join("");
 }
 
+function russianCountForm(count, one, few, many) {
+  const lastTwo = Math.abs(count) % 100;
+  const last = lastTwo % 10;
+  return lastTwo >= 11 && lastTwo <= 14 ? many : last === 1 ? one
+    : last >= 2 && last <= 4 ? few : many;
+}
+
 function conferenceHtml() {
+  const queueLabel = russianCountForm(state.meeting.floorQueue.length,
+    "участник ожидает слова", "участника ожидают слова", "участников ожидают слова");
+  const microphoneLabel = russianCountForm(state.meeting.activeSpeakerIds.length,
+    "микрофон открыт", "микрофона открыто", "микрофонов открыто");
   const canManageFloor = can("floor.manage");
   const canViewMetrics = ["admin", "technician"].includes(state.profile.role);
   const microphoneLimit = state.meeting.audioSettings?.maxOpenMicrophones ?? state.systemStatus?.capacity?.openMicrophonesPerMeeting ?? 3;
@@ -1452,7 +1452,7 @@ function conferenceHtml() {
     const priorityCall = !busy && seat && (!session || !["pending", "active", "finishing"].includes(session.status))
       ? `<button class="button button-quiet" data-action="presenter-call" data-presenter-id="${escapeHtml(item.id)}" ${seat.online ? "" : 'disabled title="Устройство места докладчика не в сети"'}>${item.status === "completed" ? "Повторить" : "Вызвать вне очереди"}</button>` : "";
     const reorder = can("conference.roster") && item.status !== "completed" ? `<span class="presenter-reorder"><button class="button button-quiet" data-action="report-up" data-presenter-id="${escapeHtml(item.id)}" title="Раньше" aria-label="Переместить докладчика раньше">↑</button><button class="button button-quiet" data-action="report-down" data-presenter-id="${escapeHtml(item.id)}" title="Позже" aria-label="Переместить докладчика позже">↓</button></span>` : "";
-    return `<div class="status-row presenter-row ${currentPresenter?.id === item.id ? "is-current" : ""}"><span class="presenter-order">${escapeHtml(String(item.reportOrder ?? "—"))}</span><div><strong>${escapeHtml(item.displayName)}</strong><small>${escapeHtml(seat?.name ?? "Место не задано")}${item.temporaryPresenterSeat ? " · временное место" : ""} · ${status}</small></div><div class="presenter-row-actions">${reorder}${priorityCall}</div></div>`;
+    return `<div class="status-row presenter-row ${currentPresenter?.id === item.id ? "is-current" : ""}"><span class="presenter-order">${escapeHtml(String(item.reportOrder ?? "—"))}</span><div class="presenter-row-copy"><div class="presenter-name-line"><strong>${escapeHtml(item.displayName)}</strong>${reorder}</div><small>${escapeHtml(seat?.name ?? "Место не задано")}${item.temporaryPresenterSeat ? " · временное место" : ""} · ${status}</small></div>${priorityCall ? `<div class="presenter-row-actions">${priorityCall}</div>` : ""}</div>`;
   }).join("") || `<div class="empty">Докладчики не назначены.</div>`;
   const rosterButton = can("conference.roster") ? `<button class="button button-quiet" data-action="edit-live-roster">Изменить состав</button>` : "";
   const presenterSchedule = showPresenterSchedule ? `<section class="presenter-schedule"><div class="section-title-row presenter-schedule-head"><h5>Порядок докладов</h5><span class="count-badge">${scheduledPresenters.length}</span><div class="presenter-schedule-actions">${rosterButton}${presenterButton}</div></div>${presenterQueue}</section>` : "";
@@ -1507,8 +1507,8 @@ function conferenceHtml() {
   if (usesParticipantWorkspace()) {
     const emptyCard = (title, text, cls) => `<article class="panel panel-pad ${cls}"><h4 class="panel-title">${title}</h4><div class="empty">${text}</div></article>`;
     const metrics = `<article class="panel panel-pad workspace-metrics"><div class="grid grid-3">
-      <div class="metric"><span class="metric-tag">Очередь</span><strong>${state.meeting.floorQueue.length}</strong><span>ожидают слова</span></div>
-      <div class="metric"><span class="metric-tag">В эфире</span><strong>${state.meeting.activeSpeakerIds.length}</strong><span>микрофонов открыто</span></div>
+      <div class="metric"><span class="metric-tag">Очередь</span><strong>${state.meeting.floorQueue.length}</strong><span>${queueLabel}</span></div>
+      <div class="metric"><span class="metric-tag">В эфире</span><strong>${state.meeting.activeSpeakerIds.length}</strong><span>${microphoneLabel}</span></div>
       <div class="metric"><span class="metric-tag">Лимит</span><strong>${microphoneLimit}</strong><span>микрофонов одновременно</span></div></div></article>`;
     const panels = { program: programPanel, speakers: speakersPanel, queue: queuePanel, channels: channelsPanel,
       materials: presentationOffer || materialOffer ? `<div class="workspace-stack">${presentationOffer}${materialOffer}</div>`
@@ -1537,8 +1537,8 @@ function conferenceHtml() {
     <header class="conference-agenda-bar"><span class="agenda-number">${activeAgendaIndex || "—"}</span><div><small>${state.meeting.pausedAt ? "Конференция на паузе" : activeAgenda ? "Обсуждается сейчас" : "Повестка"}</small><strong>${escapeHtml(activeAgenda?.title ?? "Текущий вопрос не выбран")}</strong></div><div class="conference-agenda-actions">${agendaAction}${pauseAction}${closeAction ? `<span class="conference-agenda-danger">${closeAction}</span>` : ""}</div></header>
     ${state.profile.role === "secretary" ? secretaryDashboard : standardDashboard}
     ${canViewMetrics && !workspaceDashboard ? `<div style="height:16px"></div><div class="grid grid-3">
-      <article class="panel panel-pad metric"><span class="metric-tag">Очередь</span><strong>${state.meeting.floorQueue.length}</strong><span>участников ожидают слова</span></article>
-      <article class="panel panel-pad metric"><span class="metric-tag">В эфире</span><strong>${state.meeting.activeSpeakerIds.length}</strong><span>активных микрофонов</span></article>
+      <article class="panel panel-pad metric"><span class="metric-tag">Очередь</span><strong>${state.meeting.floorQueue.length}</strong><span>${queueLabel}</span></article>
+      <article class="panel panel-pad metric"><span class="metric-tag">В эфире</span><strong>${state.meeting.activeSpeakerIds.length}</strong><span>${microphoneLabel}</span></article>
       <article class="panel panel-pad metric"><span class="metric-tag">Лимит</span><strong>${microphoneLimit}</strong><span>микрофонов одновременно</span></article>
     </div>` : ""}
     `;
@@ -1995,7 +1995,7 @@ function mountStudioMonitors() {
   if (preview) {
     if (preview.sourceType === "system_multiview") {
       const stage = $("#studioPreviewStage");
-      if (stage) stage.innerHTML = `<div class="preview-empty">${escapeHtml(preview.label)} будет собрана при TAKE</div>`;
+      if (stage) stage.innerHTML = `<div class="preview-empty">${escapeHtml(preview.label)} будет собрана при отправке в эфир</div>`;
     } else {
     const own = preview.ownerParticipantId === state.participantId;
     if (!own && preview.protocol !== "synthetic" && inMcu(preview) && !mediaForStream(preview)) {
@@ -2247,7 +2247,9 @@ function votingHtml() {
   const action = canManageVotes()
     ? `<button class="button button-quiet" data-action="create-vote">Создать голосование</button>`
     : "";
-  const items = state.votes.length ? state.votes.map((vote) => {
+  const newestFirst = [...state.votes].sort((a, b) =>
+    (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+  const items = newestFirst.length ? newestFirst.map((vote) => {
     const options = vote.options.map((option) => {
       const selectedOptionId = state.voteSelections.get(vote.id) ?? vote.namedBallots?.find((ballot) => ballot.participantId === state.participantId)?.optionId;
       const pendingOptionId = state.voteCastPending?.get(vote.id);
@@ -2258,7 +2260,7 @@ function votingHtml() {
       const semantic = { "за": "vote-for", "против": "vote-against", "воздержался": "vote-abstain" }[String(option.label).trim().toLocaleLowerCase("ru-RU")] ?? "vote-other";
       return `<div class="option-row ${semantic} ${selected ? "selected" : ""}"><span>${voteOptionSwatch(option)}${escapeHtml(option.label)}${selected ? `<small class="selected-vote-label">✓ Ваш выбор принят</small>` : ""}${namedVoters ? `<small class="voter-names">${escapeHtml(namedVoters)}</small>` : ""}</span>${
       vote.status === "open" && isEligibleForVote(vote) && (!vote.ballotType || vote.ballotType === "single")
-        ? `<button class="button vote-choice ${semantic} ${selected ? "button-selected" : ""}" aria-pressed="${selected}" data-action="cast-vote" data-vote-id="${vote.id}" data-option-id="${option.id}" ${selectedOptionId || vote.hasVoted || pendingOptionId ? "disabled" : ""}>${selected ? "✓ Выбрано" : vote.hasVoted ? "Голос принят" : pendingOptionId === option.id ? "Отправляем…" : "Выбрать"}</button>`
+        ? `<button class="button vote-choice ${semantic} ${selected ? "button-selected" : ""}"${voteOptionButtonStyle(option)} aria-pressed="${selected}" data-action="cast-vote" data-vote-id="${vote.id}" data-option-id="${option.id}" ${selectedOptionId || vote.hasVoted || pendingOptionId ? "disabled" : ""}>${selected ? "✓ Выбрано" : vote.hasVoted ? "Голос принят" : pendingOptionId === option.id ? "Отправляем…" : "Выбрать"}</button>`
         : vote.results ? `<strong>${vote.results[option.id] || 0}</strong>` : ""
     }</div>`;
     }).join("");
@@ -2270,7 +2272,7 @@ function votingHtml() {
     const summary = vote.electorateSummary ?? {};
     const outcome = vote.outcome ?? vote.finalResult?.outcome;
     const outcomeClass = outcome === "accepted" ? "is-accepted" : ["rejected", "vetoed"].includes(outcome) ? "is-rejected" : "is-undetermined";
-    return `<article class="panel list-item vote-card"><div class="list-item-head"><div><h3 class="vote-question">${escapeHtml(vote.topic ?? vote.question)}</h3><p>${escapeHtml(vote.question)}</p>${vote.status === "closed" ? `<p class="vote-outcome ${outcomeClass}"><strong>Результат:</strong> ${escapeHtml(voteOutcomeLabel(vote))}</p>` : ""}<p>${escapeHtml(VOTE_MODE_LABELS[vote.mode] ?? vote.mode)} · ${escapeHtml(VOTE_RULE_LABELS[vote.ruleSetId] ?? "Правило голосования")} · тур ${vote.round ?? 1} · приглашены ${summary.invitedEligible ?? "—"} · подключены ${summary.connectedNow ?? summary.connectedAtOpen ?? "—"} · проголосовали ${summary.ballotsCast ?? vote.ballotsCast ?? 0} · не проголосовали ${summary.notVoted ?? "—"}</p></div><div class="vote-card-status">${voteTimer(vote, remaining)}<span class="chip">${escapeHtml(VOTE_STATUS_LABELS[vote.status] ?? vote.status)}</span></div></div>${ballot || options}${controls}</article>`;
+    return `<article class="panel list-item vote-card"><div class="list-item-head"><div><h3 class="vote-question">${escapeHtml(vote.topic ?? vote.question)}</h3><p>${escapeHtml(vote.question)}</p>${vote.status === "closed" ? `<p class="vote-outcome ${outcomeClass}"><strong>${escapeHtml(voteOutcomeLabel(vote))}</strong></p>` : ""}<p>${escapeHtml(VOTE_MODE_LABELS[vote.mode] ?? vote.mode)} · ${escapeHtml(VOTE_RULE_LABELS[vote.ruleSetId] ?? "Правило голосования")} · тур ${vote.round ?? 1} · приглашены ${summary.invitedEligible ?? "—"} · подключены ${summary.connectedNow ?? summary.connectedAtOpen ?? "—"} · проголосовали ${summary.ballotsCast ?? vote.ballotsCast ?? 0} · не проголосовали ${summary.notVoted ?? "—"}</p></div><div class="vote-card-status">${voteTimer(vote, remaining)}<span class="chip">${escapeHtml(VOTE_STATUS_LABELS[vote.status] ?? vote.status)}</span></div></div>${ballot || options}${controls}</article>`;
   }).join("") : `<article class="panel empty">Голосований нет</article>`;
   return `${pageHead("Голосование", "Вопросы и результаты", action)}<div class="grid">${items}</div>`;
 }
@@ -2719,7 +2721,7 @@ export { toggleUcPreviewListen, playUcTestTone, canEditWorkspaceLayout, handleWo
   markChatRead, pageHead, VOTE_OUTCOME_LABELS, advancedBallot, updateVoteCountdowns, voteOutcomeLabel, conferenceVoteCard,
   conferenceVoteStatusCard, closeVoteResultsModal, openVoteResultsModal, microphoneIcon, renderMicrophoneDock,
   renderFixedControls, can, pgmModeHtml, hydrateSlatePreviews, uploadPgmSlate, selectPgmSlate,
-  deletePgmSlate, syncSecretaryTurn, secretarySpeakersHtml, secretaryWorkspaceHtml, saveSecretaryTranscript,
+  deletePgmSlate, syncSecretaryTurn, secretarySpeakersHtml, secretaryWorkspaceHtml, saveSecretaryTranscript, flushSecretaryTranscript,
   saveSecretaryEditor, clearSecretaryEditor, secretaryLayoutPanel, moveSecretaryLayoutPanel, handleSecretaryLayoutAction,
   secretaryLayoutGesture, startSecretaryLayoutGesture, moveSecretaryLayoutGesture, finishSecretaryLayoutGesture,
   conferenceHtml, audioConferenceHtml, canOperateMedia, streamLabel, actionIcon, streamStatusHtml,

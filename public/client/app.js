@@ -9,16 +9,16 @@ import { PARTICIPANT_LANGUAGES, participantLanguageOptions, configureParticipant
   participantLanguage, setParticipantLanguage, applyParticipantLanguage,
   participantText, participantFormatTime } from "./i18n.js";
 import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expandPresentationViewer, closePresentationViewer,
-  updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js";
+  updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js?v=0.9.15-ui";
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
-import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.8.49";
+import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
   advancedBallot, voteOutcomeLabel, conferenceVoteCard, conferenceVoteStatusCard, closeVoteResultsModal, openVoteResultsModal, microphoneIcon, renderMicrophoneDock,
   renderFixedControls, can, pgmModeHtml, hydrateSlatePreviews, uploadPgmSlate, selectPgmSlate, deletePgmSlate, syncSecretaryTurn,
-  secretarySpeakersHtml, secretaryWorkspaceHtml, saveSecretaryTranscript, saveSecretaryEditor, clearSecretaryEditor, secretaryLayoutPanel, moveSecretaryLayoutPanel, handleSecretaryLayoutAction,
+  secretarySpeakersHtml, secretaryWorkspaceHtml, saveSecretaryTranscript, flushSecretaryTranscript, saveSecretaryEditor, clearSecretaryEditor, secretaryLayoutPanel, moveSecretaryLayoutPanel, handleSecretaryLayoutAction,
   secretaryLayoutGesture, startSecretaryLayoutGesture, moveSecretaryLayoutGesture, finishSecretaryLayoutGesture, conferenceHtml, audioConferenceHtml, canOperateMedia, streamLabel,
   actionIcon, streamStatusHtml, participantsAndSourcesHtml, streamsHtml, localAvDevicesHtml, absoluteMediaUrl, resumeVideoElement, programCaption,
   normalizedCaption, setMediaCaptions, mountMediaView, mountStudioMonitors, stopThumbnailLoop, drawThumbnails, mountStreamThumbnails, handleStreamPreviewKeydown,
@@ -46,6 +46,7 @@ let featureModulesPromise = null;
 let roomControlEvents = null;
 let pushRoomControlState = null;
 let pushRoomControlPage = null;
+let closeRoomControlPopup = () => {};
 function meetingControlPanelId(meetingId) {
   const key = `vox-control-panel:meeting:${meetingId}`;
   const id = sessionStorage.getItem(key) ?? `panel_${uuid().replaceAll("-", "")}`;
@@ -54,27 +55,11 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.8.49"), import("./clientOperations.js?v=0.8.49"), import("./roomControlEvents.js?v=0.8.45")
+    import("./clientViews.js?v=0.9.15-list"), import("./clientOperations.js?v=0.9.15-list"), import("./roomControlEvents.js?v=0.9.15-list")
   ]).then(([views, operations, controls]) => {
-    roomControlEvents = controls.createRoomControlEvents($("#pageContent"), () => state, notify, (pageId, action = "navigate") => {
-      const project = state.roomControl;
-      if (action === "popup-close") {
-        state.roomControlPopupId = null;
-        if (state.activeTab === "roomcontrol") renderPage();
-        return;
-      }
-      const page = project?.panel.pages?.find((entry) => entry.id === pageId);
-      if (!page) return;
-      if (action === "popup-open" && page.type === "popup") state.roomControlPopupId = pageId;
-      else if (action === "popup-toggle" && page.type === "popup") {
-        state.roomControlPopupId = state.roomControlPopupId === pageId ? null : pageId;
-      }
-      else if (action === "navigate") {
-        state.roomControlPageId = pageId;
-        sessionStorage.setItem(`vox-control-page:${state.profile.meetingId}:${project.roomId}:${project.version}`, pageId);
-      }
-      if (state.activeTab === "roomcontrol") renderPage();
-    });
+    const navigation = controls.createRoomControlNavigation(state, renderPage);
+    closeRoomControlPopup = navigation.close;
+    roomControlEvents = controls.createRoomControlEvents($("#pageContent"), () => state, notify, navigation.navigate);
     pushRoomControlState = (payload) => controls.applyRoomControlPush(state, payload);
     pushRoomControlPage = (payload) => {
       if (!state.roomControl || payload?.panelId !== state.roomControlPanelId ||
@@ -97,7 +82,10 @@ async function loadFeatureModules() {
     canEditWorkspaceLayout = views.canEditWorkspaceLayout;
     handleWorkspaceUiAction = views.handleWorkspaceUiAction;
     applyWorkspaceLayout = views.applyWorkspaceLayout;
-    renderPage = views.renderPage;
+    renderPage = (...args) => {
+      roomControlEvents?.releaseAll();
+      return views.renderPage(...args);
+    };
     ucControlHtml = views.ucControlHtml;
     toggleUcPreviewListen = views.toggleUcPreviewListen;
     playUcTestTone = views.playUcTestTone;
@@ -128,6 +116,7 @@ async function loadFeatureModules() {
     secretarySpeakersHtml = views.secretarySpeakersHtml;
     secretaryWorkspaceHtml = views.secretaryWorkspaceHtml;
     saveSecretaryTranscript = views.saveSecretaryTranscript;
+    flushSecretaryTranscript = views.flushSecretaryTranscript;
     saveSecretaryEditor = views.saveSecretaryEditor;
     clearSecretaryEditor = views.clearSecretaryEditor;
     secretaryLayoutPanel = views.secretaryLayoutPanel;
@@ -913,12 +902,14 @@ function saveActiveSession() {
 }
 
 function clearActiveSession() {
+  cancelRestoreRetry();
   state.iceConfiguration?.clear();
   state.iceTransports.clear();state.iceTransportPaths.clear();state.icePath="unknown";
   localStorage.removeItem(SESSION_KEY);
 }
 
 function enterApplication({ api, profile, leaseId, participantId }) {
+  cancelRestoreRetry();
   Object.assign(state, { api, profile, leaseId, participantId, roomSeatPromptOpen: false, roomSeatDismissed: false });
   state.icePath = "unknown";
   state.iceTransportPaths.clear();
@@ -1074,10 +1065,13 @@ document.addEventListener("keydown", (event) => {
   const top = topModal();
   if (!top) {
     if (event.key !== "Escape") return;
-    // Dialogs that are not registered (legacy markup, room control popup).
-    const legacy = [...document.querySelectorAll(".form-dialog-backdrop")].at(-1)?.querySelector("[data-dialog-close]") ??
-      document.querySelector(".room-control-popup [data-room-control-popup-close]");
+    // Dialogs that are not registered by the shared modal stack.
+    const legacy = [...document.querySelectorAll(".form-dialog-backdrop")].at(-1)?.querySelector("[data-dialog-close]");
     if (legacy) { event.preventDefault(); legacy.click(); }
+    else if (state.activeTab === "roomcontrol" && state.roomControlPopupId) {
+      event.preventDefault();
+      closeRoomControlPopup();
+    }
     return;
   }
   if (event.key === "Escape") {
@@ -1106,6 +1100,7 @@ function waitingRoom() {
 }
 
 async function connectWithProfile(profile) {
+  cancelRestoreRetry();
   const api = new EdgeApi(profile);
   let lease;
   try {
@@ -1320,44 +1315,107 @@ function hasLocalVideo() {
   return Boolean(state.localMedia?.getVideoTracks().some((track) => track.readyState === "live"));
 }
 
+let restoreRetryTimer = null;
+let restoreRetryPending = false;
+let restoreRetryAttempts = 0;
+let restoreRetryDelay = 0;
+let restoreRetryGeneration = 0;
+
+function cancelRestoreRetry() {
+  if (restoreRetryTimer !== null) clearTimeout(restoreRetryTimer);
+  restoreRetryTimer = null;
+  restoreRetryPending = false;
+  restoreRetryAttempts = 0;
+  restoreRetryGeneration += 1;
+}
+
+function armRestoreRetry() {
+  if (!restoreRetryPending || restoreRetryTimer !== null || document.hidden || state.api) return;
+  restoreRetryTimer = setTimeout(async () => {
+    restoreRetryTimer = null;
+    if (!restoreRetryPending || document.hidden || state.api) return;
+    restoreRetryPending = false;
+    if (!await restoreActiveSession()) location.replace("/conference/");
+  }, restoreRetryDelay);
+}
+
+function scheduleRestoreRetry(error) {
+  console.warn("Client session restore postponed", {
+    name: error?.name, status: error?.status, message: error?.message
+  });
+  // An untyped client exception may be permanent; never loop forever on one.
+  const networkError = error?.name === "TypeError" &&
+    /fetch|network|load failed|соединени|сеть/iu.test(String(error?.message || ""));
+  if (!error?.status && !networkError && restoreRetryAttempts >= 3) return false;
+  restoreRetryAttempts += 1;
+  restoreRetryDelay = [5000, 10000, 30000][Math.min(restoreRetryAttempts - 1, 2)];
+  restoreRetryPending = true;
+  armRestoreRetry();
+  return true;
+}
+
 async function restoreActiveSession() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (_) { saved = null; }
   if (!saved?.profile || !saved.leaseId || !saved.participantId) return false;
   const api = new EdgeApi(saved.profile);
+  const generation = restoreRetryGeneration;
+  let restoreStage = "meeting";
+  let participantMismatch = false;
   try {
     if (!await clientBuildReady(api, CLIENT_BUILD, BUILD_RELOAD_KEY)) return true;
     const meeting = await api.get(`/meetings/${encodeURIComponent(saved.profile.meetingId)}`);
+    if (generation !== restoreRetryGeneration) return true;
+    restoreStage = "heartbeat";
     await api.post(`/licenses/leases/${encodeURIComponent(saved.leaseId)}/heartbeat`, {
       deviceId: saved.profile.deviceId
     });
+    if (generation !== restoreRetryGeneration) return true;
     const participant = meeting.participants?.[saved.participantId];
     if (!participant || participant.userId !== saved.profile.userId || participant.deviceId !== saved.profile.deviceId) {
+      participantMismatch = true;
       throw new Error("Сохранённый участник не найден в конференции");
     }
+    restoreStage = "join";
     await api.post(`/meetings/${encodeURIComponent(saved.profile.meetingId)}/participants/join`, {
       deviceId: saved.profile.deviceId, leaseId: saved.leaseId, presenceId: PRESENCE_ID,
       displayName: saved.profile.displayName, role: saved.profile.role,
       presenterWorkplaceToken: saved.profile.presenterWorkplace?.token
     });
+    if (generation !== restoreRetryGeneration) return true;
     enterApplication({ api, profile: saved.profile, leaseId: saved.leaseId, participantId: saved.participantId });
-    await refreshAll();
-    await autoPublishOwnCamera();
-    notify("Сессия восстановлена после обновления страницы", 3000);
+    let refreshed = true;
+    try { await refreshAll(); }
+    catch { refreshed = false; notify("Связь с конференцией восстанавливается. Сессия сохранена.", 5000); }
+    await autoPublishOwnCamera().catch(() => {});
+    if (refreshed) notify("Сессия восстановлена после обновления страницы", 3000);
     return true;
   } catch (restoreError) {
-    if (restoreError?.status === 404) {
+    if (generation !== restoreRetryGeneration) return true;
+    if (restoreStage === "meeting" && restoreError?.status === 404) {
       clearActiveSession();
       return false;
     }
+    if (!participantMismatch && (!restoreError?.status || restoreError.status >= 500 || restoreError.status === 429)) {
+      const retry = scheduleRestoreRetry(restoreError);
+      connectError(retry
+        ? "Сервер временно недоступен. Сессия сохранена; повторим подключение автоматически."
+        : "Не удалось восстановить сеанс. Сессия сохранена; обновите страницу вручную.");
+      return true;
+    }
+    let lease;
     try {
-      const lease = await api.post("/licenses/leases", {
+      lease = await api.post("/licenses/leases", {
         entitlementId: saved.profile.entitlementId,
         deviceId: saved.profile.deviceId,
         meetingId: saved.profile.meetingId,
         remote: saved.profile.remote,
         presenterWorkplaceToken: saved.profile.presenterWorkplace?.token
       });
+      if (generation !== restoreRetryGeneration) {
+        if (lease?.id) await api.delete(`/licenses/leases/${lease.id}`).catch(() => {});
+        return true;
+      }
       const participant = await api.post(
         `/meetings/${encodeURIComponent(saved.profile.meetingId)}/participants/join`,
         {
@@ -1369,17 +1427,32 @@ async function restoreActiveSession() {
           presenterWorkplaceToken: saved.profile.presenterWorkplace?.token
         }
       );
+      if (generation !== restoreRetryGeneration) {
+        if (lease?.id) await api.delete(`/licenses/leases/${lease.id}`).catch(() => {});
+        return true;
+      }
       enterApplication({ api, profile: saved.profile, leaseId: lease.id, participantId: participant.id });
-      await refreshAll();
-      await autoPublishOwnCamera();
-      notify("Сессия восстановлена с новой лицензией", 3000);
+      let refreshed = true;
+      try { await refreshAll(); }
+      catch { refreshed = false; notify("Связь с конференцией восстанавливается. Сессия сохранена.", 5000); }
+      await autoPublishOwnCamera().catch(() => {});
+      if (refreshed) notify("Подключение к конференции восстановлено", 3000);
       return true;
     } catch (reacquireError) {
-      clearActiveSession();
+      if (generation !== restoreRetryGeneration) return true;
+      if (lease?.id) await api.delete(`/licenses/leases/${lease.id}`).catch(() => {});
       if (reacquireError?.status === 409) {
         connectError("Это место уже занято на другом устройстве или в другой конференции. Выйдите там или подождите 2 минуты и войдите снова.");
+      } else if (!reacquireError?.status || reacquireError.status >= 500 || reacquireError.status === 429) {
+        const retry = scheduleRestoreRetry(reacquireError);
+        connectError(retry
+          ? "Сервер временно недоступен. Сессия сохранена; повторим подключение автоматически."
+          : "Не удалось восстановить сеанс. Сессия сохранена; обновите страницу вручную.");
+      } else {
+        clearActiveSession();
+        return false;
       }
-      return false;
+      return true;
     }
   }
 }
@@ -1483,10 +1556,7 @@ function clearTimers() {
   setEventConnectionStatus(true);
 }
 
-// A pointer or annotation request reaches the people who answer it under the
-// conference's DocumentCore policy (payload.approverRoles; by default the
-// operator) even when the document window is folded or closed; inside the
-// open window the request is shown in its strip instead.
+// Notify DocumentCore approvers even while the document window is closed.
 function documentRequestNotice(eventType, payload) {
   if (payload?.reason !== "requested" || !payload.presentationId || !state.api) return;
   const me = state.meeting?.participants?.[state.participantId];
@@ -1514,18 +1584,24 @@ function schedulePushRefresh(eventType) {
   state.eventRefreshTimer = setTimeout(() => {
     const events = [...state.pendingPushEvents];
     state.pendingPushEvents.clear();
+    const lifecycleChanged = events.some((type) =>
+      ["conference.started", "conference.paused", "conference.resumed"].includes(type));
     const floorOnly = events.every((type) => type.startsWith("floor.") ||
       type.startsWith("recording.") || type === "conference.recording-changed" ||
       type.startsWith("conference.microphone") || type.startsWith("mcu.video-program") ||
       type === "mcu.video-scene-visible" ||
       type === "mediaplane.video-scene-visible" ||
       type === "media.floor-scene-updated" || type.startsWith("uc.session-"));
-    if (events.some((type) => type.startsWith("media.") || type.startsWith("mcu.video-program") ||
+    if (events.some((type) => ["conference.started", "conference.paused", "conference.resumed"].includes(type) ||
+      type.startsWith("media.") || type.startsWith("mcu.video-program") ||
         type === "mcu.video-scene-visible" ||
       type === "mediaplane.video-scene-visible" ||
         type === "participant.updated")) refreshProgram();
+    // Refresh the small meeting state first. The full poll may wait on many
+    // unrelated endpoints while the microphone still says "on pause".
+    if (lifecycleChanged) void refreshFloorState().finally(() => refreshAll(true));
     // Floor updates keep video canvases mounted.
-    if (floorOnly) refreshFloorState(events.some((type) => type.startsWith("uc.session-")));
+    else if (floorOnly) refreshFloorState(events.some((type) => type.startsWith("uc.session-")));
     else refreshAll(true);
   }, 60);
 }
@@ -1546,10 +1622,16 @@ async function refreshFloorState(refreshUc = false) {
       state.api.get(path), refreshUc && ["operator", "secretary", "admin"].includes(state.profile.role) &&
         can("conference.lifecycle") ? state.api.get(`${path}/uc-control`).catch(() => null) : null
     ]);
+    const lifecycleChanged = state.meeting?.status !== meeting.status ||
+      state.meeting?.pausedAt !== meeting.pausedAt;
     state.meeting = meeting;
     state.ucSessions = meeting.ucSessions ?? [];
     if (ucControl) state.ucControl = ucControl;
     if (["closed", "archived"].includes(meeting.status)) return exitClosedConference();
+    if (lifecycleChanged) {
+      const meetingState = $("#meetingState");
+      if (meetingState) meetingState.textContent = `${meeting.pausedAt ? "Пауза" : MEETING_STATE_LABELS[meeting.status] ?? "Конференция"} · ${state.profile.remote ? "удалённо" : "в зале"}`;
+    }
     renderMicrophoneDock();
     renderFixedControls();
     const liveNames = $("#secretaryLiveNames");
@@ -1572,7 +1654,9 @@ async function refreshFloorState(refreshUc = false) {
     if (state.activeTab === "conference") {
       const template = document.createElement("template");
       template.innerHTML = conferenceHtml();
-      for (const selector of [".conference-speakers-panel", ".conference-queue-panel"]) {
+      const selectors = [".conference-speakers-panel", ".conference-queue-panel"];
+      if (lifecycleChanged) selectors.push(".conference-agenda-bar");
+      for (const selector of selectors) {
         const current = document.querySelector(`#pageContent ${selector}`);
         const updated = template.content.querySelector(selector);
         if (current && updated) current.replaceWith(updated);
@@ -1871,9 +1955,13 @@ async function refreshAll(silent = false) {
       const stored = sessionStorage.getItem(key);
       const navigation = state.roomControl.navigation;
       const navKey = `vox-control-navigation:${state.roomControlPanelId}`;
-      const requested = navigation?.id && navigation.id !== sessionStorage.getItem(navKey)
-        ? navigation.pageId : stored;
-      if (navigation?.id && requested === navigation.pageId) sessionStorage.setItem(navKey, navigation.id);
+      const freshNavigation = navigation?.id && navigation.id !== sessionStorage.getItem(navKey);
+      if (freshNavigation && ["popup-open", "popup-close"].includes(navigation.type)) {
+        state.roomControlPopupId = navigation.type === "popup-open" ? navigation.popupId : null;
+        sessionStorage.setItem(navKey, navigation.id);
+      }
+      const requested = freshNavigation && navigation.pageId ? navigation.pageId : stored;
+      if (freshNavigation && requested === navigation.pageId) sessionStorage.setItem(navKey, navigation.id);
       state.roomControlPageId = state.roomControl.panel.pages?.some((page) => page.id === requested)
         ? requested : state.roomControl.panel.pages?.[0]?.id ?? "main";
     }
@@ -1917,7 +2005,8 @@ async function refreshAll(silent = false) {
     const renderKey = JSON.stringify({
       tab: state.activeTab,
       roomControl: state.roomControl ? [state.roomControl.version, state.roomControl.state] : null,
-      meeting: [meeting.status, meeting.activeAgendaItemId, meeting.activeSpeakerIds, meeting.floorQueue],
+      meeting: [meeting.status, meeting.pausedAt, meeting.activeAgendaItemId,
+        meeting.activeSpeakerIds, meeting.floorQueue],
       participants: Object.values(meeting.participants ?? {}).map((item) => [item.id, item.state, item.role,
         item.permissions?.canSpeak, item.permissions?.canVote, item.permissions?.canUploadFiles,
         item.permissions?.canViewFiles, item.permissions?.canShareScreen, item.roomStationId]),
@@ -2027,9 +2116,7 @@ function budgetedThumbnailStreams() {
   const candidates = state.streams.filter((stream) => stream.status === "available" &&
     stream.sourceType !== "system_multiview" && inMcu(stream) && stream.ownerParticipantId !== state.participantId);
   const byId = new Map(candidates.map((stream) => [stream.id, stream]));
-  // Decoder slots on resource-constrained Safari are sticky. A microphone
-  // event must not evict a healthy thumbnail and rebuild its ICE/DTLS/
-  // consumer chain merely because the active-speaker order changed.
+  // Keep healthy Safari decoders mounted when speaker order changes.
   const retained = state.thumbnailBudgetIds.filter((id) => byId.has(id));
   const retainedSet = new Set(retained);
   for (const stream of candidates) {
@@ -2043,8 +2130,36 @@ function budgetedThumbnailStreams() {
 
 
 
+function backupSecretaryTranscript() {
+  const editor = state.secretaryEditor;
+  if (state.profile?.role !== "secretary" || !editor?.dirty) return false;
+  const text = editor.cleared ? [editor.base, editor.value].filter(Boolean).join("\n") : editor.value;
+  if (!text.trim()) return false;
+  try {
+    localStorage.setItem(`vox-secretary-unsaved:${state.profile.meetingId}:${editor.turnId}`, JSON.stringify({
+      meetingId: state.profile.meetingId, turnId: editor.turnId, text, at: new Date().toISOString()
+    }));
+    return true;
+  } catch (_) { return false; }
+}
+
+async function settleSecretaryExit() {
+  try { await flushSecretaryTranscript(); return true; }
+  catch (error) {
+    const backedUp = backupSecretaryTranscript();
+    const permanent = [401, 403, 404, 409, 410].includes(Number(error?.status));
+    notify(backedUp ? "Стенограмма не отправлена; её копия сохранена в этом браузере на странице входа." :
+      `Стенограмма не сохранена: ${error.message}. Скопируйте текст перед выходом.`);
+    if (permanent && backedUp) return true;
+    return confirmDialog(backedUp
+      ? "Последние изменения стенограммы не отправлены. Копия сохранена в этом браузере на странице входа. Выйти?"
+      : "Последние изменения стенограммы не сохранены. Скопируйте текст из поля перед выходом. Выйти без сохранения?",
+      "Выйти", "Остаться");
+  }
+}
+
 async function disconnect() {
-  await saveSecretaryTranscript().catch((error) => notify(`Стенограмма не сохранена: ${error.message}`));
+  if (!await settleSecretaryExit()) return;
   clearTimers();
   closeDocumentViewer();
   // Cleanup is best-effort; an unstable WebRTC peer must not abort server leave.
@@ -2088,6 +2203,9 @@ async function disconnect() {
 async function exitClosedConference() {
   if (state.exitingConference) return;
   state.exitingConference = true;
+  // Keep the current editor visible if the secretary chooses to copy the
+  // text. Do not repeat the prompt on every failed poll.
+  if (!await settleSecretaryExit()) return;
   clearTimers();
   clearActiveSession();
   localStorage.removeItem(QUICK_RESUME_KEY);
@@ -2622,7 +2740,10 @@ function handlePageAction(event, target) {
 }
 
 // The visible label, tooltip and accessible name of the program full-screen button follow the mode.
-document.addEventListener("vox:document-viewer-closed", () => restoreProgramFullscreen(syncProgramFullscreenButton));
+document.addEventListener("vox:document-viewer-closed", () => {
+  document.documentElement.classList.remove("program-fullscreen-mode", "program-fullscreen-suspended");
+  syncProgramFullscreenButton();
+});
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !document.fullscreenElement) {
@@ -2704,6 +2825,8 @@ window.addEventListener("beforeunload", () => {
 });
 
 window.addEventListener("pagehide", () => {
+  if (restoreRetryTimer !== null) clearTimeout(restoreRetryTimer);
+  restoreRetryTimer = null;
   if (!state.api || !state.participantId) return;
   state.api.request(`/meetings/${state.profile.meetingId}/participants/${state.participantId}/presence`, {
     method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
@@ -2711,10 +2834,15 @@ window.addEventListener("pagehide", () => {
   }).catch(() => {});
 });
 window.addEventListener("pageshow", () => scheduleVideoRecovery("pageshow"));
-// A hidden tab (or a locked iPad) keeps only the presence heartbeat and the
-// event stream; everything else stops and one refresh runs on return.
+// Hidden tabs retain presence and events; refresh once on return.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { if (state.api) stopForegroundTimers(); return; }
+  if (document.hidden) {
+    if (restoreRetryTimer !== null) clearTimeout(restoreRetryTimer);
+    restoreRetryTimer = null;
+    if (state.api) stopForegroundTimers();
+    return;
+  }
+  armRestoreRetry();
   scheduleVideoRecovery("pageshow");
   if (!state.api || !state.heartbeatTimer || state.refreshTimer) return;
   startForegroundTimers();

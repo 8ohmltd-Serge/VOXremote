@@ -187,7 +187,7 @@ body:not([data-role="admin"]):not([data-role="technician"]):not([data-role="oper
 .program-fullscreen-mode .mobile-nav .nav-item,body:has(.document-viewer.is-document-expanded) .mobile-nav .nav-item{min-height:36px;padding:4px 6px;font-size:11px}
 .program-fullscreen-mode .mobile-nav .nav-item[hidden],body:has(.document-viewer.is-document-expanded) .mobile-nav .nav-item[hidden]{display:none!important}
 @media (min-width: 900px) {
-  .program-fullscreen-mode .bottom-controls,body:has(.document-viewer.is-document-expanded) .bottom-controls{grid-template-columns:minmax(320px,45%) minmax(0,1fr);min-height:10dvh}
+  .program-fullscreen-mode .bottom-controls,body:has(.document-viewer.is-document-expanded) .bottom-controls{grid-template-columns:minmax(0,2fr) minmax(0,1fr);min-height:10dvh}
   .program-fullscreen-mode .microphone-dock,body:has(.document-viewer.is-document-expanded) .microphone-dock{min-width:0;min-height:10dvh;padding:6px 12px}
   .program-fullscreen-mode .mobile-nav,body:has(.document-viewer.is-document-expanded) .mobile-nav{min-width:0;align-self:stretch;border-top:0;border-left:1px solid var(--line)}
 }
@@ -433,7 +433,7 @@ body:not([data-role="admin"]):not([data-role="technician"]):not([data-role="oper
 @media (pointer:coarse){.conference-side-stack{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}.conference-queue-panel{max-height:min(55dvh,680px)}}
 .microphone-dock:has(.chair-mic-button)>.on-air-tag{position:static!important;transform:none!important;order:4;align-self:center}
 .program-fullscreen-mode .bottom-controls,body:has(.document-viewer.is-document-expanded) .bottom-controls{min-height:6.7dvh!important;max-height:34dvh}
-.program-fullscreen-mode .mobile-nav,body:has(.document-viewer.is-document-expanded) .mobile-nav{grid-auto-columns:44px!important;justify-content:start;min-height:44px!important;padding-block:2px!important}
+.program-fullscreen-mode .mobile-nav,body:has(.document-viewer.is-document-expanded) .mobile-nav{grid-auto-columns:44px!important;justify-content:safe end;min-height:44px!important;padding-block:2px!important}
 .program-fullscreen-mode .mobile-nav .nav-item,body:has(.document-viewer.is-document-expanded) .mobile-nav .nav-item{min-height:44px!important;padding:3px!important}
 .program-fullscreen-mode .microphone-dock>.on-air-tag,body:has(.document-viewer.is-document-expanded) .microphone-dock>.on-air-tag{display:none!important}
 .program-fullscreen-mode .mobile-nav .nav-item span,body:has(.document-viewer.is-document-expanded) .mobile-nav .nav-item span{display:none!important}
@@ -546,8 +546,8 @@ body.has-modal .headphone-warning { z-index: 1; }
 
 /* A-35: phone navigation fits seven sections with readable captions */
 @media (max-width: 760px) {
-  #appView .mobile-nav { grid-auto-columns: minmax(52px, 1fr); }
-  #appView .mobile-nav .nav-item { font-size: 12px; padding-inline: 2px; letter-spacing: -.01em; }
+  #appView .mobile-nav { grid-auto-columns: minmax(84px, 1fr); scroll-snap-type: x proximity; }
+  #appView .mobile-nav .nav-item { min-height: 44px; font-size: 12px; padding-inline: 4px; letter-spacing: -.01em; scroll-snap-align: start; }
 }
 
 /* A-30: caps are a stylesheet decision, never typed into the source */

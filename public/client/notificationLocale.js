@@ -8,7 +8,7 @@
     "Рабочее место назначено": "Workplace assigned",
     "Камера была отключена браузером или операционной системой": "The browser or operating system disconnected the camera",
     "Сессия восстановлена после обновления страницы": "Session restored after the page refresh",
-    "Сессия восстановлена с новой лицензией": "Session restored with a new licence lease",
+    "Подключение к конференции восстановлено": "Connection to the conference restored",
     "Открыто голосование": "Voting is open",
     "Камера и микрофон готовы": "Camera and microphone are ready",
     "Не удалось включить звук. Проверьте разрешения браузера.": "Could not enable audio. Check browser permissions.",
@@ -114,7 +114,8 @@
     ,"Документ добавлен плиткой в PGM": "Document added as a PGM tile"
     ,"Запрос слова принят; микрофон пока недоступен": "Floor request accepted; microphone is not available yet"
     ,"Маршрут сохранён, но передача кадров заблокирована: установите официальный NDI Runtime и VOX-S NDI Bridge.": "Route saved, but frame transmission is blocked: install the official NDI Runtime and VOX-S NDI Bridge."
-    ,"NDI sources не найдены. Discovery остаётся работоспособным без NDI Runtime.": "No NDI sources found. Discovery still works without NDI Runtime."
+    ,"Источники NDI не найдены. Поиск остаётся доступным даже без установленного NDI Runtime.": "No NDI sources found. Discovery still works without NDI Runtime."
+    ,"Ручная отправка в эфир недоступна: сначала выключите автодиректор": "Manual send to program is unavailable: turn off the auto director first"
     ,"Android: меню браузера → «Установить». iPadOS: «Поделиться» → «На экран Домой».": "Android: browser menu → Install. iPadOS: Share → Add to Home Screen."
     ,"Данные с постоянного QR заполнены. Для входа в быструю конференцию введите её общий ПИН.": "Permanent QR details filled in. Enter the shared PIN to join a quick conference."
     ,"Устройство отвязано от рабочего места.": "Device unbound from the workplace."
@@ -142,7 +143,7 @@
     [/^Стенограмма не синхронизирована: (.+)$/u, (part) => `Transcript not synchronized: ${part}`],
     [/^Стенограмма не сохранена: (.+)$/u, (part) => `Transcript not saved: ${part}`],
     [/^Новое личное сообщение от (.+)$/u, (part) => `New private message from ${part}`],
-    [/^Одноразовый PIN для (.+): (.+)$/u, (name, pin) => `One-time PIN for ${name}: ${pin}`],
+    [/^Одноразовый ПИН для (.+): (.+)$/u, (name, pin) => `One-time PIN for ${name}: ${pin}`],
     [/^Найдено ONVIF-устройств: (\d+)\. Первый адрес: (.+)$/u, (count, address) => `ONVIF devices found: ${count}. First address: ${address}`],
     [/^Не удалось загрузить конференции: (.+)$/u, (part) => `Could not load conferences: ${part}`],
     [/^Устройство привязано к месту «(.+)»\. Ожидается вызов докладчика\.$/u, (name) => `Device bound to “${name}”. Waiting for the presenter call.`],
@@ -164,7 +165,7 @@
     ,[/^Полноэкранный режим недоступен: (.+)$/u, (part) => `Full-screen mode unavailable: ${part}`]
     ,[/^(.+)-поток добавлен в зал\.$/u, (protocol) => `${protocol} stream added to the room.`]
     ,[/^(.+)-источник сохранён в каталоге\. Выполните полную проверку перед отправкой в зал\.$/u, (protocol) => `${protocol} source saved to the catalogue. Run a full check before sending it to the room.`]
-    ,[/^Найдено NDI sources: (\d+)$/u, (count) => `NDI sources found: ${count}`]
+    ,[/^Источники NDI: (\d+)$/u, (count) => `NDI sources: ${count}`]
     ,[/^Multicast запущен: (.+)$/u, (address) => `Multicast started: ${address}`]
     ,[/^Проверка доступа к конференции «(.+)»…$/u, (title) => `Checking access to “${title}”…`]
     ,[/^Место «(.+)» отвязано от устройства\.$/u, (name) => `Workplace “${name}” unbound from the device.`]

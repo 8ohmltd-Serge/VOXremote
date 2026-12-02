@@ -1,5 +1,6 @@
-/* Legibility floor (2026-10-14): no interface text below 11 px on any VOXORDIA page.
-   Generated from the page stylesheets; loaded after them. */
+/* Legibility baseline: legacy secondary labels stay at 11 px. The owner-approved
+   minimum for compact interface text is 10 px; input fields on touch pages stay
+   at least 16 px. Generated from the page stylesheets; loaded after them. */
 /* audio\styles.css */
 .status small,
 .eyebrow,

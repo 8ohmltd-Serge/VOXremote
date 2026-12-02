@@ -1,10 +1,53 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
+import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
+  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.15-list";
+
+function paintRoomControlList(list, item, entries) {
+  const activeId = list.contains(document.activeElement) ? document.activeElement.dataset.listItemId : null;
+  const scrollTop = list.scrollTop, scrollLeft = list.scrollLeft;
+  list.innerHTML = entries.map((entry) => roomControlListItemHtml(item, entry)).join("") ||
+    '<span class="room-control-list-empty">Список пуст</span>';
+  list.scrollTop = scrollTop; list.scrollLeft = scrollLeft;
+  if (activeId) [...list.querySelectorAll("[data-list-item-id]")]
+    .find((button) => button.dataset.listItemId === activeId)?.focus({ preventScroll: true });
+}
+
+export function createRoomControlNavigation(state, renderPage) {
+  let returnFocusId = null;
+  function close() {
+    state.roomControlPopupId = null;
+    if (state.activeTab !== "roomcontrol") return;
+    renderPage();
+    const id = returnFocusId;
+    returnFocusId = null;
+    if (id) requestAnimationFrame(() => document.querySelector(`[data-room-control-button="${CSS.escape(id)}"]`)?.focus());
+  }
+  function navigate(pageId, action = "navigate") {
+    if (action === "popup-close") { close(); return; }
+    const project = state.roomControl;
+    const page = project?.panel.pages?.find((entry) => entry.id === pageId);
+    if (!page) return;
+    if ((action === "popup-open" || action === "popup-toggle") && page.type === "popup") {
+      if (action === "popup-toggle" && state.roomControlPopupId === pageId) { close(); return; }
+      returnFocusId = document.activeElement?.dataset?.roomControlButton ?? null;
+      state.roomControlPopupId = pageId;
+    } else if (action === "navigate") {
+      state.roomControlPageId = pageId;
+      sessionStorage.setItem(`vox-control-page:${state.profile.meetingId}:${project.roomId}:${project.version}`, pageId);
+    }
+    if (state.activeTab === "roomcontrol") renderPage();
+    if (state.roomControlPopupId === pageId && page.type === "popup")
+      requestAnimationFrame(() => document.querySelector(".room-control-popup button, .room-control-popup input")?.focus());
+  }
+  return { close, navigate };
+}
 
 function paintButton(button, item, value) {
   const selected = item.states?.find((entry) => entry.value === value ||
     typeof value === "boolean" && typeof entry.value === "number" && entry.value === Number(value));
   const hover = button.matches(":hover") ? item.hover : null;
-  button.querySelector("span").textContent = hover?.label || selected?.label || item.label;
+  const label = button.querySelector("span");
+  if (label) label.textContent = hover?.label || selected?.label || item.label;
   const detail = button.querySelector("small");
   if (detail) detail.textContent = !selected && item.type === "multistate" ? "Состояние неизвестно" : "";
   const source = hover?.icon || selected?.icon || item.icon;
@@ -19,6 +62,15 @@ function paintButton(button, item, value) {
     image.hidden = !source;
     if (source) image.src = source;
   }
+  const visual = { ...item, ...selected, ...hover };
+  const inFlow = visual.imageAlignMode === "before-text";
+  button.classList.toggle("is-flow", inFlow);
+  button.classList.toggle("is-placed", !inFlow);
+  if (label) label.style.cssText = inFlow ? "" : roomControlPlace(visual, "text");
+  if (image) image.style.cssText = `${inFlow ? "" : roomControlPlace(visual, "image")}${roomControlIconSize(visual)}object-fit:${visual.imageScale ?? "contain"};`;
+  for (const [, key, value] of roomControlBorderVars(item, selected).matchAll(/(--[\w-]+):([^;]+);/g))
+    button.style.setProperty(key, value);
+  button.style.textShadow = roomControlTextEffect(item, hover ?? selected).match(/^text-shadow:(.*);$/)?.[1] ?? "";
   const color = validControlColor(hover?.color) ? hover.color : selected?.color;
   const fill = selected?.color;
   button.closest(".room-control-tile")?.classList.toggle("fill-passthrough", button.dataset.hit === "touch-on-fill" &&
@@ -41,24 +93,57 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
   const specialPointers = new Map();
   const textTimers = new Map();
   const queues = new Map();
-  function send(controlId, state, payload) {
+  const pendingFaders = new Map();
+  function eventRoute() {
     const context = getState();
-    if (!context.profile?.meetingId || !context.roomControl) return Promise.resolve();
-    const task = () => context.api.post(`/control-core/meetings/${encodeURIComponent(context.profile.meetingId)}/events`, {
-      controlId, state, payload, expectedVersion: context.roomControl.version,
-      panelId: context.roomControlPanelId
+    if (!context.profile?.meetingId || !context.roomControl) return null;
+    return { api: context.api, meetingId: context.profile.meetingId,
+      version: context.roomControl.version, panelId: context.roomControlPanelId };
+  }
+  function send(controlId, state, payload, route = eventRoute()) {
+    if (!route) return Promise.resolve();
+    const task = () => route.api.post(`/control-core/meetings/${encodeURIComponent(route.meetingId)}/events`, {
+      controlId, state, payload, expectedVersion: route.version, panelId: route.panelId
     });
     const next = (queues.get(controlId) ?? Promise.resolve()).catch(() => {}).then(task);
     queues.set(controlId, next);
     next.catch((error) => notify(error.message));
     return next;
   }
-  function end(id) {
+  function sendFader(controlId, value, route = eventRoute()) {
+    if (!route) return Promise.resolve();
+    const pending = pendingFaders.get(controlId);
+    if (pending && pending.route.api === route.api && pending.route.meetingId === route.meetingId &&
+        pending.route.version === route.version && pending.route.panelId === route.panelId) {
+      pending.value = value;
+      return pending.promise;
+    }
+    const item = { route, value, promise: null };
+    const task = () => {
+      if (pendingFaders.get(controlId) === item) pendingFaders.delete(controlId);
+      return route.api.post(`/control-core/meetings/${encodeURIComponent(route.meetingId)}/events`, {
+        controlId, state: "move", payload: item.value, expectedVersion: route.version, panelId: route.panelId
+      });
+    };
+    const next = (queues.get(controlId) ?? Promise.resolve()).catch(() => {}).then(task);
+    item.promise = next;
+    pendingFaders.set(controlId, item);
+    queues.set(controlId, next);
+    next.catch((error) => notify(error.message));
+    return next;
+  }
+  function end(id, allowNavigation = true) {
     const gesture = pressed.get(id);
     if (!gesture) return;
     clearTimeout(gesture.timer);
     pressed.delete(id);
-    void send(id, gesture.held ? "holdrelease" : "release", false);
+    const eventState = gesture.held ? "holdrelease" : "release";
+    const item = getState().roomControl?.panel.controls.find((control) => control.id === id);
+    const action = item?.eventActions?.[eventState];
+    void send(id, eventState, false, gesture.route);
+    if (allowNavigation && ["navigate", "popup-open", "popup-close", "popup-toggle"].includes(action?.action)) {
+      navigate(action.targetPageId, action.action);
+    }
   }
   function begin(button, event) {
     const id = button.dataset.roomControlButton;
@@ -69,17 +154,19 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     const action = item?.eventActions?.press ?? { action: item?.action, targetPageId: item?.targetPageId };
     if (action?.action === "none") return;
     if (["navigate", "popup-open", "popup-close", "popup-toggle"].includes(action?.action)) {
+      void send(id, "press", item?.type === "button" ? item.value ?? true : true);
+      button.focus({ preventScroll: true });
       navigate(action.targetPageId, action.action);
       return;
     }
     if (event.pointerId !== undefined) button.setPointerCapture(event.pointerId);
-    const gesture = { held: false, timer: null };
+    const gesture = { held: false, timer: null, button, route: eventRoute() };
     pressed.set(id, gesture);
-    void send(id, "press", item?.type === "button" ? item.value ?? true : true);
+    void send(id, "press", item?.type === "button" ? item.value ?? true : true, gesture.route);
     gesture.timer = setTimeout(() => {
       if (!pressed.has(id)) return;
       gesture.held = true;
-      void send(id, "hold", item?.type === "button" ? item.value ?? true : true);
+      void send(id, "hold", item?.type === "button" ? item.value ?? true : true, gesture.route);
     }, 600);
   }
   function paintCompound(item, value) {
@@ -87,10 +174,27 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
       for (const button of group.querySelectorAll("[data-sub-id]")) {
         const enabled = Boolean(value && typeof value === "object" && value[button.dataset.subId]);
         const style = item.states?.[Number(enabled)] ?? {};
+        const visual = { ...item, ...style };
+        const flow = visual.imageAlignMode === "before-text";
         button.setAttribute("aria-pressed", String(enabled));
+        button.classList.toggle("is-flow", flow);
+        button.classList.toggle("is-placed", !flow);
         button.style.backgroundColor = validControlColor(style.color) ? style.color : "";
         button.style.color = validControlColor(style.fontColor) ? style.fontColor : "";
         button.style.fontSize = Number.isInteger(style.fontSize) ? `${style.fontSize}px` : "";
+        for (const [, key, value] of roomControlBorderVars(item, style).matchAll(/(--[\w-]+):([^;]+);/g))
+          button.style.setProperty(key, value);
+        button.style.textShadow = roomControlTextEffect(item, style).match(/^text-shadow:(.*);$/)?.[1] ?? "";
+        const label = button.querySelector("span");
+        if (label) label.style.cssText = flow ? "" : roomControlPlace(visual, "text");
+        const image = button.querySelector("img.room-control-icon");
+        if (image) {
+          const entry = (item.keys ?? item.buttons ?? []).find((candidate) => candidate.id === button.dataset.subId);
+          const source = style.icon || entry?.icon;
+          image.hidden = !source;
+          if (source) image.src = source;
+          image.style.cssText = `${flow ? "" : roomControlPlace(visual, "image")}${roomControlIconSize(visual)}object-fit:${visual.imageScale ?? "contain"};`;
+        }
       }
     }
   }
@@ -134,10 +238,29 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     if (gesture) gesture.value = value;
     if (!gesture || Date.now() - gesture.sentAt >= 40) {
       if (gesture) gesture.sentAt = Date.now();
-      void send(id, "move", value);
+      void send(id, "move", value, gesture?.route);
     }
   }
   page.addEventListener("click", (event) => {
+    const listButton = event.target.closest("[data-room-control-list] [data-list-item-id]");
+    if (listButton) {
+      const listId = listButton.closest("[data-room-control-list]").dataset.roomControlList;
+      const context = getState();
+      const raw = context.roomControl?.panel.controls.find((entry) => entry.id === listId);
+      if (!raw) return;
+      if (raw.feedbackMode !== "channel") {
+        const item = roomControlEffectiveItem(context.roomControl, raw);
+        context.roomControl.state ??= {};
+        const entries = context.roomControl.state?.[item.stateKey]?.items ?? item.listItems ?? [];
+        const updated = entries.map((entry) => ({ id: entry.id, name: entry.name,
+          enabled: entry.id === listButton.dataset.listItemId ? !entry.enabled : entry.enabled }));
+        context.roomControl.state[item.stateKey] = { items: updated };
+        page.querySelectorAll(`[data-room-control-list="${CSS.escape(listId)}"]`)
+          .forEach((list) => paintRoomControlList(list, item, updated));
+      }
+      void send(listId, "press", { itemId: listButton.dataset.listItemId });
+      return;
+    }
     const button = event.target.closest("[data-room-control-sub]");
     if (!button) return;
     const context = getState();
@@ -178,16 +301,23 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
       const item = getState().roomControl?.panel.controls.find((entry) => entry.id === id);
       slider.closest(".room-control-slider")?.querySelector("output")?.replaceChildren(document.createTextNode(slider.value));
       if (item?.feedbackMode !== "channel") getState().roomControl.state[item.stateKey] = Number(slider.value);
-      void send(id, "move", Number(slider.value));
+      void sendFader(id, Number(slider.value));
     }
   });
   page.addEventListener("pointerdown", (event) => {
-    const close = event.target.closest("[data-room-control-popup-close]");
-    if (close) { event.preventDefault(); navigate(close.dataset.roomControlPopupClose, "popup-close"); return; }
+    const backdrop = event.target.closest(".room-control-popup-backdrop.is-modal");
+    if (backdrop && event.target === backdrop) {
+      event.preventDefault();
+      navigate(backdrop.dataset.roomControlPopupId, "popup-close");
+      return;
+    }
     const special = event.target.closest("[data-room-control-circular], [data-room-control-direction]");
     if (special && event.button === 0) {
       event.preventDefault(); special.setPointerCapture(event.pointerId);
-      specialPointers.set(special, { pointerId: event.pointerId, sentAt: 0, value: null });
+      const id = special.dataset.roomControlCircular ?? special.closest("[data-room-control-dpad]")?.dataset.roomControlDpad;
+      const item = getState().roomControl?.panel.controls.find((entry) => entry.id === id);
+      specialPointers.set(special, { pointerId: event.pointerId, sentAt: 0, value: null,
+        id, type: item?.type, dpadMode: item?.dpadMode, route: eventRoute() });
       moveSpecial(special, event);
       return;
     }
@@ -198,19 +328,30 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     const special = event.target.closest("[data-room-control-circular], [data-room-control-direction]");
     if (specialPointers.get(special)?.pointerId === event.pointerId) moveSpecial(special, event);
   });
+  function releaseSpecial(special, gesture) {
+    specialPointers.delete(special);
+    if (gesture.type === "circular-level") void send(gesture.id, "release", gesture.value, gesture.route);
+    else if (gesture.type === "dpad") {
+      special.querySelector("span")?.style.removeProperty("transform");
+      void send(gesture.id, "stop", gesture.dpadMode === "joystick"
+        ? { x: 0, y: 0, angle: 0, magnitude: 0 } : "stop", gesture.route);
+    }
+  }
   function finishSpecial(event) {
     const special = event.target.closest("[data-room-control-circular], [data-room-control-direction]");
     const gesture = specialPointers.get(special);
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    specialPointers.delete(special);
-    const id = special.dataset.roomControlCircular ?? special.closest("[data-room-control-dpad]")?.dataset.roomControlDpad;
-    const item = getState().roomControl?.panel.controls.find((entry) => entry.id === id);
-    if (item?.type === "circular-level") void send(id, "release", gesture.value);
-    else if (item?.type === "dpad") {
-      special.querySelector("span")?.style.removeProperty("transform");
-      void send(id, "stop", item.dpadMode === "joystick" ? { x: 0, y: 0, angle: 0, magnitude: 0 } : "stop");
-    }
+    if (gesture?.pointerId === event.pointerId) releaseSpecial(special, gesture);
   }
+  function releaseAll() {
+    for (const id of pressed.keys()) end(id, false);
+    for (const [special, gesture] of specialPointers) releaseSpecial(special, gesture);
+  }
+  // Some views rerender pageContent without going through the app's renderPage.
+  // Release detached controls even when their captured pointerup never bubbles.
+  new MutationObserver(() => {
+    for (const [id, gesture] of pressed) if (!page.contains(gesture.button)) end(id, false);
+    for (const [special, gesture] of specialPointers) if (!page.contains(special)) releaseSpecial(special, gesture);
+  }).observe(page, { childList: true, subtree: true });
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) page.addEventListener(name, finishSpecial);
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
     page.addEventListener(name, (event) => {
@@ -219,6 +360,29 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     });
   }
   page.addEventListener("keydown", (event) => {
+    const modal = page.querySelector(".room-control-popup-backdrop.is-modal .room-control-popup");
+    if (event.key === "Tab" && modal) {
+      const focusable = [...modal.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])")]
+        .filter((node) => node.getClientRects().length);
+      if (focusable.length) {
+        const first = focusable[0], last = focusable.at(-1);
+        if (!modal.contains(document.activeElement) || event.shiftKey && document.activeElement === first ||
+            !event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+      return;
+    }
+    if (event.key === "Escape") {
+      const popup = page.querySelector(".room-control-popup-backdrop");
+      if (popup) {
+        event.preventDefault();
+        event.stopPropagation();
+        navigate(popup.dataset.roomControlPopupId, "popup-close");
+        return;
+      }
+    }
     const field = event.target.closest("[data-room-control-text]");
     if (field && event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
@@ -260,7 +424,7 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     const item = context.roomControl?.panel.controls.find((entry) => entry.id === button.dataset.roomControlButton);
     if (item) paintButton(button, item, context.roomControl.state?.[item.stateKey]);
   });
-  return { send, paintCompound };
+  return { send, paintCompound, releaseAll };
 }
 
 export function applyRoomControlPush(state, payload) {
@@ -272,6 +436,13 @@ export function applyRoomControlPush(state, payload) {
   if (state.activeTab !== "roomcontrol") return;
   const item = state.roomControl.panel.controls.find((entry) => entry.id === payload.controlId);
   if (!item) return;
+  if (item.type === "list") {
+    const effective = roomControlEffectiveItem(state.roomControl, item);
+    for (const list of document.querySelectorAll(`[data-room-control-list="${CSS.escape(item.id)}"]`)) {
+      paintRoomControlList(list, effective, payload.value?.items ?? effective.listItems ?? []);
+    }
+    return;
+  }
   if (["keypad", "updown"].includes(item.type)) {
     for (const group of document.querySelectorAll(`[data-compound-id="${CSS.escape(item.id)}"]`)) {
       for (const button of group.querySelectorAll("[data-sub-id]")) {
@@ -304,15 +475,13 @@ export function applyRoomControlPush(state, payload) {
     }
     return;
   }
-  const tile = document.querySelector(`.room-control-tile:has([data-room-control-button="${CSS.escape(item.id)}"], [data-room-control-slider="${CSS.escape(item.id)}"])`);
-  if (!tile) return;
-  const button = tile.querySelector("[data-room-control-button]");
-  if (button) {
+  for (const button of document.querySelectorAll(`[data-room-control-button="${CSS.escape(item.id)}"]`)) {
     button.setAttribute("aria-pressed", String(Boolean(payload.value)));
     paintButton(button, item, payload.value);
   }
-  const slider = tile.querySelector("[data-room-control-slider]");
-  if (slider && document.activeElement !== slider) slider.value = payload.value;
-  const output = tile.querySelector("output");
-  if (output) output.textContent = payload.value;
+  for (const slider of document.querySelectorAll(`[data-room-control-slider="${CSS.escape(item.id)}"]`)) {
+    if (document.activeElement !== slider) slider.value = payload.value;
+    const output = slider.closest(".room-control-slider, .room-control-popup-item")?.querySelector("output");
+    if (output) output.textContent = payload.value;
+  }
 }

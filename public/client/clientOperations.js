@@ -31,10 +31,10 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.8.49";
+} from "./app.js?v=0.9.15-list";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
-import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.8.49";
+import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -287,8 +287,22 @@ function openAgendaDialog({ editable = false } = {}) {
   backdrop.append(dialog);
   document.body.append(backdrop);
 
-  let release = () => {};
-  const close = () => { release(); backdrop.remove(); };
+  let release = () => {}, savedRows = "", closing = false, saving = false;
+  const rowsSnapshot = () => JSON.stringify([...dialog.querySelectorAll(".agenda-editor-row")].map((row) => ({
+    id: row.dataset.agendaId,
+    title: row.querySelector(".agenda-title-input")?.value ?? "",
+    document: row.querySelector(".agenda-personal-document")?.value ?? ""
+  })));
+  const close = async () => {
+    if (closing || saving) return false;
+    closing = true;
+    try {
+      if (editable && rowsSnapshot() !== savedRows &&
+        !await confirmDialog("Закрыть повестку? Несохранённые изменения пропадут.", "Закрыть без сохранения", "Остаться")) return false;
+      release(); backdrop.remove();
+      return true;
+    } finally { closing = false; }
+  };
   const personalDocuments = () => state.documents.filter((item) => !item.agendaItemId && item.uploadedBy === state.profile.userId);
   const editorRow = (record, nextIndex = 0) => `<div class="agenda-editor-row" data-agenda-id="${escapeHtml(record?.item?.id ?? "")}">
     <span class="agenda-order">${(record?.index ?? nextIndex) + 1}</span>
@@ -340,11 +354,11 @@ function openAgendaDialog({ editable = false } = {}) {
     const control = event.target.closest("[data-agenda-dialog-action]");
     if (!control) return;
     const action = control.dataset.agendaDialogAction;
-    if (action === "close") { close(); return; }
+    if (action === "close") { await close(); return; }
     if (action === "view-material") {
       event.preventDefault();
       const documentId = control.dataset.documentId;
-      close();
+      if (!await close()) return;
       try {
         await selectTab("content");
         const row = [...document.querySelectorAll("[data-material-document-id]")].find((item) => item.dataset.materialDocumentId === documentId);
@@ -367,7 +381,9 @@ function openAgendaDialog({ editable = false } = {}) {
       if (!await confirmDialog(`Сделать текущим вопрос «${title}»? Изменения повестки будут сохранены.`, "Сделать текущим", "Отмена")) return;
     }
     try {
+      saving = true;
       dialog.classList.add("agenda-dialog-busy");
+      dialog.querySelectorAll("textarea, select, button").forEach((field) => { field.disabled = true; });
       if (action === "save") {
         await saveRows();
         notify("Повестка сохранена");
@@ -383,14 +399,18 @@ function openAgendaDialog({ editable = false } = {}) {
         notify("Следующий вопрос повестки активирован");
       }
       render();
+      savedRows = rowsSnapshot();
     } catch (error) {
       notify(error);
     } finally {
+      saving = false;
       dialog.classList.remove("agenda-dialog-busy");
+      dialog.querySelectorAll("textarea, select, button").forEach((field) => { field.disabled = false; });
     }
   });
-  backdrop.addEventListener("click", (event) => { if (event.target === backdrop) close(); });
+  backdrop.addEventListener("click", (event) => { if (event.target === backdrop) void close(); });
   render();
+  savedRows = rowsSnapshot();
   release = openModal(dialog, { onEscape: close, initialFocus: () => dialog.querySelector("[data-dialog-close]") });
 }
 
@@ -1189,7 +1209,7 @@ async function routePreview(streamId) {
 }
 
 async function takeProgram(transition = "cut") {
-  if (state.routing?.autoDirector?.enabled) throw new Error("Ручной TAKE заблокирован: сначала выключите автодиректор");
+  if (state.routing?.autoDirector?.enabled) throw new Error("Ручная отправка в эфир недоступна: сначала выключите автодиректор");
   const previewId = state.routing?.buses?.preview?.sourceId;
   const previewStream = state.streams.find((item) => item.id === previewId);
   if (previewStream) await ensureStreamPreview(previewStream);
@@ -1206,7 +1226,7 @@ async function resumeAutoDirector() {
 async function discoverNdiSources() {
   state.ndiSources = await state.api.get("/media/ndi/sources?timeoutMs=1800");
   renderPage();
-  notify(state.ndiSources.length ? `Найдено NDI sources: ${state.ndiSources.length}` : "NDI sources не найдены. Discovery остаётся работоспособным без NDI Runtime.", 9000);
+  notify(state.ndiSources.length ? `Источники NDI: ${state.ndiSources.length}` : "Источники NDI не найдены. Поиск остаётся доступным даже без установленного NDI Runtime.", 9000);
 }
 
 async function attachNdiSource(id) {
@@ -2266,6 +2286,7 @@ async function pollChatSignaling() {
   const query = new URLSearchParams({ meetingId: state.profile.meetingId, participantId: state.participantId });
   const sessions = await state.api.get(`/chat/sessions?${query}`);
   reconcileChatSessions(sessions);
+  let activeHistoryChanged = false;
   for (const session of state.chatSessions) {
     const previousMessages = state.chatMessages.get(session.id) ?? [];
     const knownIds = new Set(previousMessages.map((message) => message.id));
@@ -2273,6 +2294,12 @@ async function pollChatSignaling() {
       id: message.id, text: message.text, at: message.at, own: message.participantId === state.participantId
     }));
     if (persisted.length) {
+      if (state.activeTab === "chat" && state.activeChatId === session.id &&
+          (persisted.length !== previousMessages.length || persisted.some((message, index) => {
+            const prior = previousMessages[index];
+            return !prior || message.id !== prior.id || message.text !== prior.text ||
+              message.at !== prior.at || message.own !== prior.own;
+          }))) activeHistoryChanged = true;
       state.chatMessages.set(session.id, persisted);
       const unread = persisted.filter((message) => !message.own && !knownIds.has(message.id) &&
         Date.parse(message.at) > Date.parse(session.readBy?.[state.participantId] ?? 0));
@@ -2335,7 +2362,10 @@ async function pollChatSignaling() {
         if (!messages.some((item) => item.id === signal.id)) {
           messages.push({ id: signal.id, text: String(signal.payload?.text ?? ""), at: signal.payload?.at ?? signal.createdAt, own: false });
           state.chatMessages.set(session.id, messages.slice(-200));
-          if (state.activeTab === "chat" && state.activeChatId === session.id) markChatRead(session.id);
+          if (state.activeTab === "chat" && state.activeChatId === session.id) {
+            markChatRead(session.id);
+            activeHistoryChanged = true;
+          }
           else {
             state.chatUnread.set(session.id, (state.chatUnread.get(session.id) ?? 0) + 1);
             notify(`Новое личное сообщение от ${partnerFor(session).displayName}`);
@@ -2345,6 +2375,7 @@ async function pollChatSignaling() {
       }
     }
   }
+  if (activeHistoryChanged && state.activeTab === "chat") renderPage();
 }
 
 async function sendChatMessage(text) {
@@ -2446,7 +2477,15 @@ async function publishSignageScene() {
     ...(type === "participant-call" ? { participant: { displayName: title }, roomStatus: "busy" } : {}),
     target: { roomId, playerIds }
   });
-  state.signageFeedback = `Контент отправлен на ${result.playerIds?.length ?? 0} экран(а)`;
+  state.signageFeedback = signageDeliveryMessage(result.playerIds?.length ?? 0);
+}
+
+function signageDeliveryMessage(count) {
+  switch (new Intl.PluralRules("ru").select(count)) {
+    case "one": return `Контент отправлен на ${count} экран`;
+    case "few": return `Контент отправлен на ${count} экрана`;
+    default: return `Контент отправлен на ${count} экранов`;
+  }
 }
 
 async function callParticipant() {
@@ -2569,7 +2608,7 @@ async function assignSeat(seatId) {
   const session = await state.api.post(`/shared-seats/${seatId}/assign`, {
     userId, displayName, meetingId: state.profile.meetingId, ttlMinutes: 30
   });
-  notify(`Одноразовый PIN для ${displayName}: ${session.oneTimePin}`, 15000);
+  notify(`Одноразовый ПИН для ${displayName}: ${session.oneTimePin}`, 15000);
 }
 
 async function assignPresenterWorkplace(presenterId) {
@@ -2578,7 +2617,7 @@ async function assignPresenterWorkplace(presenterId) {
   if (!presenter) throw new Error("Докладчик не найден в регламенте конференции");
   const seats = state.sharedSeats.filter((item) => !item.session ||
     !["pending", "active", "finishing"].includes(item.session.status));
-  if (!seats.length) throw new Error("Нет свободного логического места. Создайте его в служебном интерфейсе.");
+  if (!seats.length) throw new Error("Нет свободного места докладчика. Создайте его в служебном интерфейсе.");
   const values = await httpForm(`Место докладчика: ${presenter.displayName}`, [{
     name: "presenterSeatId", label: "Рабочее место", type: "select",
     value: presenter.presenterSeatId ?? seats[0].id,
