@@ -31,10 +31,11 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.15-list";
+} from "./app.js?v=0.9.17-list";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -562,8 +563,10 @@ async function offerRoomStation({ force = false } = {}) {
   if (TECHNICAL_CONFERENCE_ROLES.has(state.profile.role) && !quickCreatorNeedsSeat && !(force && state.profile.role === "operator")) return;
   if (!force && state.roomSeatDismissed) return;
   const participant = state.meeting.participants?.[state.participantId];
-  if (!participant || participant.state !== "joined" || participant.permissions?.canSpeak === false) return;
-  if (!force && (participant.roomStationId || participant.presenterSessionId)) return;
+  if (!participant || participant.state !== "joined" ||
+      (participant.permissions?.canSpeak === false && state.meeting.quick !== true)) return;
+  if (!force && (participant.roomStationId || participant.locationKind === "outside-room" ||
+      participant.presenterSessionId)) return;
   // Claim the prompt before the request: two refreshes must not open two dialogs.
   state.roomSeatPromptOpen = true;
   let selection;
@@ -588,7 +591,7 @@ async function offerRoomStation({ force = false } = {}) {
     choosing = true; dialog.setAttribute("aria-busy", "true"); dialog.classList.add("is-busy");
     try {
       await state.api.post(`/meetings/${encodeURIComponent(state.profile.meetingId)}/participants/${encodeURIComponent(state.participantId)}/room-seats`, { stationId });
-      choosing = false; close(); notify("Рабочее место назначено"); await refreshAll();
+      choosing = false; close(); notify(stationId === "@outside" ? "Выбрано участие вне зала" : "Рабочее место назначено"); await refreshAll();
     } catch (error) { notify(error); }
     finally { choosing = false; dialog.removeAttribute("aria-busy"); dialog.classList.remove("is-busy"); }
   };
@@ -916,17 +919,16 @@ function ensureMicrophone() {
 
 async function openMicrophone() {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error("Микрофон работает только по защищённому адресу (HTTPS). Откройте пульт по HTTPS.");
+  const capturePolicy = await microphoneCapturePolicy(state.api, state.profile.meetingId,
+    state.participantId, deviceConstraint(state.selectedAudioInputId));
   const audio = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      ...deviceConstraint(state.selectedAudioInputId),
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true
-    },
+    audio: capturePolicy.audio,
     video: false
   }).catch((error) => { throw mediaAccessError(error, "microphone"); });
   const track = audio.getAudioTracks()[0];
   if (!track) throw new Error("Браузер не открыл микрофон. Проверьте разрешение и повторите.");
+  try { requireVerifiedServerCapture(track, capturePolicy); }
+  catch (error) { audio.getTracks().forEach((item) => item.stop()); throw error; }
   state.localMedia ??= new MediaStream();
   state.localMedia.addTrack(track);
   // Capture remains live from join so AudioCore owns the mute gate and keeps

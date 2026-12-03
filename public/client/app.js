@@ -13,6 +13,7 @@ import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expand
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -55,7 +56,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.15-list"), import("./clientOperations.js?v=0.9.15-list"), import("./roomControlEvents.js?v=0.9.15-list")
+    import("./clientViews.js?v=0.9.17-list"), import("./clientOperations.js?v=0.9.17-list"), import("./roomControlEvents.js?v=0.9.17-list")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -1265,11 +1266,10 @@ async function enableLocalAv() {
     renderFixedControls();
     return;
   }
+  const capturePolicy = needAudio ? await microphoneCapturePolicy(state.api, state.profile.meetingId,
+    state.participantId, deviceConstraint(state.selectedAudioInputId)) : null;
   const media = await navigator.mediaDevices.getUserMedia({
-    audio: needAudio ? {
-      ...deviceConstraint(state.selectedAudioInputId), echoCancellation: true,
-      noiseSuppression: true, autoGainControl: true
-    } : false,
+    audio: needAudio ? capturePolicy.audio : false,
     video: needVideo ? {
       ...deviceConstraint(state.selectedVideoInputId),
       facingMode: state.selectedVideoInputId ? undefined : { ideal: "user" },
@@ -1279,6 +1279,8 @@ async function enableLocalAv() {
     } : false
   }).catch((error) => { throw mediaAccessError(error, needAudio && needVideo ? "av" : needAudio ? "microphone" : "camera"); });
   const audioTrack = media.getAudioTracks()[0];
+  try { if (audioTrack) requireVerifiedServerCapture(audioTrack, capturePolicy); }
+  catch (error) { media.getTracks().forEach((track) => track.stop()); throw error; }
   if (audioTrack) {
     audioTrack.enabled = true;
     state.localMedia ??= new MediaStream();
