@@ -5,7 +5,7 @@ export function roomSeatScheme(selection) {
   const room = selection.room;
   const width = Math.max(1000, Number(room.widthMm) || 1000);
   const height = Math.max(1000, Number(room.heightMm) || 1000);
-  const markerRadius = Math.max(90, Math.min(220, Math.min(width, height) * 0.032));
+  const markerRadius = Math.max(180, Math.min(320, Math.min(width, height) * 0.065));
   const fontSize = Math.max(80, markerRadius * 0.9);
   const cameraSize = markerRadius * 0.8;
   const rect = (item, className) => {
@@ -24,7 +24,7 @@ export function roomSeatScheme(selection) {
 }
 
 export function roomSeatDialog(selection) {
-  return `<header class="room-seat-head"><div><h3>${selection.selectedStationId || selection.selectedOutsideRoom ? "Изменить место" : "Выберите место"}</h3><p>Нажмите свободное место на схеме или в списке. Текущее место можно выбрать повторно.</p></div><button type="button" class="dialog-icon-close" data-dialog-close data-seat-later aria-label="Закрыть">×</button></header>
+  return `<header class="room-seat-head"><div><h3>${selection.selectedStationId || selection.selectedOutsideRoom ? "Изменить место" : "Выберите место"}</h3><p>Нажмите свободное место на схеме или в списке. Текущее место можно выбрать повторно.</p><p class="room-seat-legend">Зелёный — свободно · серый — занято · красный контур — нет камеры</p></div><button type="button" class="dialog-icon-close" data-dialog-close data-seat-later aria-label="Закрыть">×</button></header>
     <div class="room-seat-layout"><div class="room-seat-scheme">${roomSeatScheme(selection)}</div>
     <div class="room-seat-list">${selection.outsideAvailable ? `<button type="button" class="${selection.selectedOutsideRoom ? "is-current" : ""}" data-seat-id="@outside">Вне зала · сеть организации${selection.selectedOutsideRoom ? " · текущий выбор" : ""}</button>` : ""}${selection.stations.map((item) => `<button type="button" class="${item.id === selection.selectedStationId ? "is-current" : ""}" data-seat-id="${escapeHtml(item.id)}" ${item.available ? "" : "disabled"}>${item.number}. ${escapeHtml(item.name)}${item.externalDeskId ? ` · пульт ${escapeHtml(item.externalDeskId)}` : ""}${item.id === selection.selectedStationId ? " · текущее место" : item.occupied ? " · занято" : item.hasCamera ? "" : " · нет камеры"}</button>`).join("")}</div></div>
     <div class="actions"><button type="button" data-seat-later>Выбрать позже</button></div>`;

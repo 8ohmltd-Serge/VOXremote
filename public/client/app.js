@@ -29,7 +29,8 @@ let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, rende
   runAction, requestFloor, applyLocalFloorResult, runMicrophoneAction, activateChairMicrophone, grantFloor, releaseFloor, toggleUcMute, declineUcFloor, decideUcShare, toggleUcTalkback, setUcMemberMute, bindUcMember,
   connectPlannedUc, connectLiveUc, disconnectUc, startPreparedConference, selfRelease,
   saveMicrophoneLimit, toggleFifo, saveDiscussionMode, toggleChairPriority, muteAllMicrophones, activateAgenda, revealAccessPin, editAccessPin,
-  changeParticipantRole, toggleIncomingAudio, removeParticipant, confirmRemoveParticipant, ensureMicrophone, syncLocalMicrophone, startCamera, stopCamera,
+  changeParticipantRole, toggleIncomingAudio, removeParticipant, confirmRemoveParticipant, ensureMicrophone,
+  reconcileMicrophoneCapturePolicy, syncLocalMicrophone, startCamera, stopCamera,
   startPublishing, ensurePublishedMedia, registerSystemCamera, editStream, deleteStream, deleteCamera, refreshMediaRuntime, discoverOnvifCameras,
   addOnvifCamera, quickProbeCamera, probeCamera, attachCamera, startMediaWorker, startMulticast, routePreview, takeProgram,
   resumeAutoDirector, discoverNdiSources, attachNdiSource, saveNdiCamera, toggleCameraAutoAttach, receiveNdiSource, receiveNdiStream, toggleNdiOutput,
@@ -56,7 +57,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.20-list"), import("./clientOperations.js?v=0.9.20-list"), import("./roomControlEvents.js?v=0.9.20-list")
+    import("./clientViews.js?v=0.9.21-aec"), import("./clientOperations.js?v=0.9.21-aec"), import("./roomControlEvents.js?v=0.9.21-aec")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -205,6 +206,7 @@ async function loadFeatureModules() {
     removeParticipant = operations.removeParticipant;
     confirmRemoveParticipant = operations.confirmRemoveParticipant;
     ensureMicrophone = operations.ensureMicrophone;
+    reconcileMicrophoneCapturePolicy = operations.reconcileMicrophoneCapturePolicy;
     syncLocalMicrophone = operations.syncLocalMicrophone;
     startCamera = operations.startCamera;
     stopCamera = operations.stopCamera;
@@ -349,7 +351,8 @@ export {
   isLiveChatSession, closeChatSessionLocally, reconcileChatSessions, chatHtml, requestItemsText, operationsHtml, settingsHtml, inMcu,
   runAction, requestFloor, applyLocalFloorResult, runMicrophoneAction, activateChairMicrophone, grantFloor, releaseFloor, toggleUcMute, selfRelease,
   saveMicrophoneLimit, toggleFifo, saveDiscussionMode, toggleChairPriority, muteAllMicrophones, activateAgenda, revealAccessPin, editAccessPin,
-  changeParticipantRole, toggleIncomingAudio, removeParticipant, confirmRemoveParticipant, ensureMicrophone, syncLocalMicrophone, startCamera, stopCamera,
+  changeParticipantRole, toggleIncomingAudio, removeParticipant, confirmRemoveParticipant, ensureMicrophone,
+  reconcileMicrophoneCapturePolicy, syncLocalMicrophone, startCamera, stopCamera,
   startPublishing, ensurePublishedMedia, registerSystemCamera, editStream, deleteStream, deleteCamera, refreshMediaRuntime, discoverOnvifCameras,
   addOnvifCamera, quickProbeCamera, probeCamera, attachCamera, startMediaWorker, startMulticast, routePreview, takeProgram,
   resumeAutoDirector, discoverNdiSources, attachNdiSource, saveNdiCamera, toggleCameraAutoAttach, receiveNdiSource, receiveNdiStream, toggleNdiOutput,
@@ -1285,6 +1288,7 @@ async function enableLocalAv() {
     audioTrack.enabled = true;
     state.localMedia ??= new MediaStream();
     state.localMedia.addTrack(audioTrack);
+    state.microphonePolicyBlocked = false;
   }
   const videoTrack = media.getVideoTracks()[0];
   if (videoTrack) installLocalVideoTrack(videoTrack);
@@ -1775,12 +1779,22 @@ async function startEventStream() {
           state.eventReconnectAttempts = 0;
           setEventConnectionStatus(true);
           void pollSignaling();
+          if (reconcileMicrophoneCapturePolicy) void reconcileMicrophoneCapturePolicy().catch((error) =>
+            notify(`Проверьте обработку микрофона: ${error.message}`, 10000, { tone: "error" }));
         }
         else if (eventType === "conference.ending" || eventType === "conference.closed") {
           void exitClosedConference();
           return;
         }
         else if (eventType === "mediaplane.audio-input-meters") applyAudioMeters(eventPayload);
+        else if (eventType === "media.profile-bound") {
+          schedulePushRefresh(eventType);
+          if (eventPayload?.meetingId === state.profile?.meetingId) {
+            if (reconcileMicrophoneCapturePolicy) void reconcileMicrophoneCapturePolicy().catch((error) =>
+              notify(`Профиль звука изменён. Микрофон не переключился: ${error.message}`, 12000,
+                { tone: "error" }));
+          }
+        }
         else if (eventType === "control.state-changed") pushRoomControlState?.(eventPayload);
         else if (eventType === "control.page-command") pushRoomControlPage?.(eventPayload);
         else if (eventType === "chat.signal") void pollSignaling();

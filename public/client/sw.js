@@ -1,4 +1,4 @@
-const CACHE = "vox-s-client-v0.9.20";
+const CACHE = "vox-s-client-v0.9.21";
 const SHELL = [
   "/client/",
   "/client/styles.css",
@@ -12,6 +12,7 @@ const SHELL = [
   "/client/clientViews.js",
   "/client/roomControlEvents.js",
   "/client/clientOperations.js",
+  "/client/capturePolicy.js",
   "/client/eventConnection.js",
   "/client/documentViewer.js",
   "/client/waitingRoom.js",

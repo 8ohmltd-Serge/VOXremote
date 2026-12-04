@@ -31,11 +31,12 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.20-list";
+} from "./app.js?v=0.9.21-aec";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js";
+import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture,
+  switchMicrophoneCapture } from "./capturePolicy.js";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -911,11 +912,70 @@ async function confirmRemoveParticipant(participantId, participantName) {
 // button) share one getUserMedia request instead of capturing twice.
 function ensureMicrophone() {
   const existing = state.localMedia?.getAudioTracks().find((track) => track.readyState === "live");
+  if (existing && state.microphonePolicyBlocked) return reconcileMicrophoneCapturePolicy().then(() => {
+    if (state.microphonePolicyBlocked) throw new Error("Микрофон ждёт подтверждённого эхоподавления.");
+    return state.localMedia?.getAudioTracks().find((track) => track.readyState === "live");
+  });
   if (existing) return Promise.resolve(existing);
   if (!state.microphonePromise) {
     state.microphonePromise = openMicrophone().finally(() => { state.microphonePromise = null; });
   }
   return state.microphonePromise;
+}
+
+// A live profile change does not change getUserMedia's processing on an
+// existing track. Reacquire just the microphone and republish its producer;
+// the camera and the send transport remain in place.
+function reconcileMicrophoneCapturePolicy() {
+  const next = (state.microphonePolicyPromise ?? Promise.resolve()).catch(() => {}).then(async () => {
+    await state.microphonePromise?.catch(() => {});
+    const previous = state.localMedia?.getAudioTracks().find((track) => track.readyState === "live");
+    if (!previous || !state.profile?.meetingId || !state.participantId) return false;
+    const api = state.api, meetingId = state.profile.meetingId, participantId = state.participantId;
+    const generation = state.mediaGeneration ?? 0, media = state.localMedia;
+    const policy = await microphoneCapturePolicy(api, meetingId, participantId,
+      deviceConstraint(state.selectedAudioInputId), { strict: true });
+    if (state.api !== api || state.profile?.meetingId !== meetingId ||
+        state.participantId !== participantId || generation !== (state.mediaGeneration ?? 0) ||
+        previous.readyState !== "live") return false;
+    if (!microphonePolicyNeedsReopen(previous, policy)) return false;
+    try {
+      await switchMicrophoneCapture({ previous, policy,
+        acquire: async () => navigator.mediaDevices.getUserMedia({ audio: policy.audio, video: false }),
+        commit: async (replacement) => {
+          if (state.api !== api || state.profile?.meetingId !== meetingId ||
+              state.participantId !== participantId || generation !== (state.mediaGeneration ?? 0) ||
+              state.localMedia !== media || previous.readyState !== "live")
+            throw new Error("Сеанс изменился во время переключения микрофона.");
+          media.removeTrack(previous); media.addTrack(replacement);
+          await ensurePublishedMedia();
+        },
+        rollback: async (old, replacement) => {
+          media.removeTrack(replacement);
+          if (old.readyState === "live" && !media.getAudioTracks().includes(old)) media.addTrack(old);
+          if (state.localMedia === media && old.readyState === "live" &&
+              generation === (state.mediaGeneration ?? 0)) await ensurePublishedMedia();
+        }
+      });
+      state.microphonePolicyBlocked = false;
+      notify(policy.serverAec ? "Микрофон переключён на эхоподавление AudioCore." :
+        "Микрофон переключён на эхоподавление браузера.", 6000);
+      return true;
+    } catch (error) {
+      // On a switch away from server AEC the old browser track has AEC off.
+      // Mute it if endpoint capture cannot be established: transmitting raw
+      // sound while the server profile no longer owns AEC would be misleading.
+      if (!policy.serverAec && previous.readyState === "live" &&
+          previous.getSettings?.()?.echoCancellation === false) {
+        previous.enabled = false;
+        state.microphonePolicyBlocked = true;
+        renderFixedControls();
+      }
+      throw error;
+    }
+  });
+  state.microphonePolicyPromise = next;
+  return next;
 }
 
 async function openMicrophone() {
@@ -932,6 +992,7 @@ async function openMicrophone() {
   catch (error) { audio.getTracks().forEach((item) => item.stop()); throw error; }
   state.localMedia ??= new MediaStream();
   state.localMedia.addTrack(track);
+  state.microphonePolicyBlocked = false;
   // Capture remains live from join so AudioCore owns the mute gate and keeps
   // its decoder warm. Closed microphones are never exposed as consumable
   // delegate sources; only the server core receives this producer.
@@ -943,6 +1004,7 @@ async function openMicrophone() {
 async function syncLocalMicrophone() {
   const track = state.localMedia?.getAudioTracks()[0];
   if (!track) return;
+  if (state.microphonePolicyBlocked) throw new Error("Микрофон ждёт подтверждённого эхоподавления.");
   track.enabled = true;
 }
 
@@ -2947,7 +3009,8 @@ export { httpForm, voteElectorateCandidates, voteCreationForm, formatAgendaTime,
   grantFloor, releaseFloor, toggleUcMute, declineUcFloor, decideUcShare, toggleUcTalkback, setUcMemberMute, bindUcMember, connectPlannedUc, connectLiveUc, disconnectUc, startPreparedConference,
   selfRelease, saveMicrophoneLimit, toggleFifo, saveDiscussionMode,
   toggleChairPriority, muteAllMicrophones, activateAgenda, revealAccessPin, editAccessPin, changeParticipantRole,
-  toggleIncomingAudio, removeParticipant, confirmRemoveParticipant, ensureMicrophone, syncLocalMicrophone,
+  toggleIncomingAudio, removeParticipant, confirmRemoveParticipant, ensureMicrophone,
+  reconcileMicrophoneCapturePolicy, syncLocalMicrophone,
   startCamera, stopCamera, startPublishing, ensurePublishedMedia, registerSystemCamera, editStream,
   deleteStream, deleteCamera, refreshMediaRuntime, discoverOnvifCameras, addOnvifCamera, quickProbeCamera,
   probeCamera, attachCamera, startMediaWorker, startMulticast, routePreview, takeProgram, resumeAutoDirector,
