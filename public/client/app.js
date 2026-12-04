@@ -56,7 +56,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.17-list"), import("./clientOperations.js?v=0.9.17-list"), import("./roomControlEvents.js?v=0.9.17-list")
+    import("./clientViews.js?v=0.9.18-list"), import("./clientOperations.js?v=0.9.18-list"), import("./roomControlEvents.js?v=0.9.18-list")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
