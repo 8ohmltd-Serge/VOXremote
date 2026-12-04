@@ -22,6 +22,7 @@ const SHELL = [
   "/client/serviceRequestLocale.js",
   "/client/i18n.js",
   "/client/dockLayout.js",
+  "/client/programCaptions.js",
   "/client/icon.svg",
   "/client/manifest.webmanifest",
   "/client/assets/voxordia-logo.svg",

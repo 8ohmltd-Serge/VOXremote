@@ -2,6 +2,7 @@ import { controlColorInk, validControlColor } from "./controlColor.js";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
   roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.15-list";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
+import { alignedProgramCaptions } from "./programCaptions.js";
 import {
   $, $$, sleep, SESSION_KEY, HANDOFF_KEY, AUTH_TOKEN_KEY, CAMERA_AUTO_KEY, MICROPHONE_AUTO_KEY,
   MEDIA_DEVICE_KEY, TRANSLATION_VOLUME_KEY, CLIENT_BUILD, interfaceLocale, uiText, BUILD_RELOAD_KEY,
@@ -1823,7 +1824,8 @@ function setMediaCaptions(wrapper, label, captions = null, showCaption = true) {
   }
   if (Array.isArray(captions)) {
     wrapper.querySelector(".preview-label")?.remove();
-    const visibleCaptions = captions.map(normalizedCaption).filter((item) => item.title);
+    // Positions matter (one slot per mosaic tile): an empty slot is hidden, not squeezed out.
+    const visibleCaptions = captions.map(normalizedCaption);
     const columns = Math.ceil(Math.sqrt(visibleCaptions.length));
     const rows = visibleCaptions.length ? Math.ceil(visibleCaptions.length / columns) : 0;
     let overlay = wrapper.querySelector(".program-source-labels");
@@ -1836,7 +1838,7 @@ function setMediaCaptions(wrapper, label, captions = null, showCaption = true) {
       }
       wrapper.append(overlay);
     }
-    overlay.hidden = !visibleCaptions.length;
+    overlay.hidden = !visibleCaptions.some((item) => item.title);
     if (visibleCaptions.length) {
       overlay.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
       overlay.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
@@ -2153,11 +2155,11 @@ function mountProgram() {
     const sourceIds = state.programDescriptor?.composition?.visibleSourceIds ?? [];
     const serverCaptions = state.programDescriptor?.composition?.visibleCaptions;
     const labels = Array.isArray(serverCaptions)
-      ? serverCaptions.map(normalizedCaption).filter((item) => item.title)
+      ? alignedProgramCaptions(sourceIds, serverCaptions)
       : sourceIds.map((id) => state.streams.find((item) => item.id === id)).map((item) => item
         ? { sourceId: item.id, title: item.label || "Источник", subtitle: "" }
         : { title: "Источник", subtitle: "" });
-    const caption = labels[0]?.title ?? "Трансляция";
+    const caption = labels.find((item) => item.title)?.title ?? "Трансляция";
     watchProgramStream(stream).catch((error) => notify(`Трансляция: ${error.message}`, 4000));
     mountMediaView("programStage", stream, state.programMedia, { label: caption, captions: labels, controls: false, muted: true });
     return;
