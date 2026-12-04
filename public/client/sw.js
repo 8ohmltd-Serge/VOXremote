@@ -1,4 +1,4 @@
-const CACHE = "vox-s-client-v0.9.18";
+const CACHE = "vox-s-client-v0.9.20";
 const SHELL = [
   "/client/",
   "/client/styles.css",
@@ -49,13 +49,23 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.pathname.startsWith("/api/")) return;
   if (!url.pathname.startsWith("/client/")) return;
+  const isScript = event.request.destination === "script" || /\.(?:m?js)$/i.test(url.pathname);
+  const isDocument = event.request.mode === "navigate" || event.request.destination === "document";
+  const validScript = (response) => response?.ok &&
+    /(?:javascript|ecmascript)/i.test(response.headers.get("content-type") ?? "");
   event.respondWith(
     fetch(event.request)
       .then((response) => {
+        if (isScript && !validScript(response)) return Response.error();
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("/client/")))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached && (!isScript || validScript(cached))) return cached;
+        if (isDocument) return await caches.match("/client/") ?? Response.error();
+        return Response.error();
+      })
   );
 });

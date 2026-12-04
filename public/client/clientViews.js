@@ -45,7 +45,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.18-list";
+} from "./app.js?v=0.9.20-list";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -2676,7 +2676,7 @@ function serviceCardHtml(extraClass = "") {
   const role = state.profile.role;
   const canService = can("service.requests") || can("service.requests.supervise");
   const requestButton = !["observer", "service", "technician"].includes(role) ? `<button class="button button-primary" data-action="service-request">Вызвать персонал</button>` : "";
-  const seatButton = ["delegate", "operator"].includes(role) ? `<button class="button button-secondary" data-action="change-room-seat">Изменить место</button>` : "";
+  const seatButton = ["delegate", "chair", "secretary", "operator", "admin"].includes(role) ? `<button class="button button-secondary" data-action="change-room-seat">Изменить место</button>` : "";
   const filter = state.serviceFilter ?? "active";
   const ordered = [...state.serviceRequests].sort((a, b) => (SERVICE_ACTIVE.has(b.status) - SERVICE_ACTIVE.has(a.status)) ||
     ((SERVICE_PRIORITY[a.priority] ?? 2) - (SERVICE_PRIORITY[b.priority] ?? 2)) || Date.parse(a.createdAt) - Date.parse(b.createdAt));

@@ -31,7 +31,7 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.18-list";
+} from "./app.js?v=0.9.20-list";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
@@ -560,11 +560,12 @@ async function offerRoomStation({ force = false } = {}) {
     return;
   }
   const quickCreatorNeedsSeat = state.meeting.quick === true && state.profile.role === "operator";
-  if (TECHNICAL_CONFERENCE_ROLES.has(state.profile.role) && !quickCreatorNeedsSeat && !(force && state.profile.role === "operator")) return;
+  if (TECHNICAL_CONFERENCE_ROLES.has(state.profile.role) && !quickCreatorNeedsSeat &&
+      !(force && ["operator", "secretary", "admin"].includes(state.profile.role))) return;
   if (!force && state.roomSeatDismissed) return;
   const participant = state.meeting.participants?.[state.participantId];
   if (!participant || participant.state !== "joined" ||
-      (participant.permissions?.canSpeak === false && state.meeting.quick !== true)) return;
+      (!force && participant.permissions?.canSpeak === false && state.meeting.quick !== true)) return;
   if (!force && (participant.roomStationId || participant.locationKind === "outside-room" ||
       participant.presenterSessionId)) return;
   // Claim the prompt before the request: two refreshes must not open two dialogs.
