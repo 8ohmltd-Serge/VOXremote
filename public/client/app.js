@@ -4,7 +4,7 @@ import { serviceRequestCategoryLabel, serviceRequestStatusLabel,
   serviceRequestCategoryOptions, serviceRequestProgress } from "./serviceRequestLocale.js";
 import { eventRetryDelay } from "./eventConnection.js";
 import { roomSeatScheme, roomSeatDialog } from "./roomSeatScheme.js";
-import { clientBuildReady } from "./clientBuild.js";
+import { clientBuildReady, describeClientRelease } from "./clientBuild.js";
 import { PARTICIPANT_LANGUAGES, participantLanguageOptions, configureParticipantLanguages,
   participantLanguage, setParticipantLanguage, applyParticipantLanguage,
   participantText, participantFormatTime } from "./i18n.js";
@@ -2056,6 +2056,7 @@ async function refreshAll(silent = false) {
 }
 
 function updateBuildLabels() {
+  state.clientRelease = describeClientRelease(state.systemStatus);
   const text = state.systemStatus
     ? `VOX-S v${state.systemStatus.version} · build ${state.systemStatus.build}`
     : "VOX-S";

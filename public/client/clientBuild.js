@@ -8,6 +8,51 @@ const reportedMismatches = new Set();
 // compatible. Raise it only for a change the other side cannot understand.
 export const CLIENT_PROTOCOL = 1;
 
+// Own client version and the VOX-S versions it was verified against, from `min`
+// to `max` inclusive (ADR-140). The server build is only an identifier of the
+// server; it is no longer the client version. Release scripts read these values
+// from this file. Raise `max` only after the pair was checked.
+export const CLIENT_VERSION = "0.9.18";
+export const CLIENT_VOX_COMPATIBILITY = Object.freeze({ min: "0.9.15", max: "0.9.18" });
+// What a protocol-compatible client does when the server is outside the range.
+export const CLIENT_VOX_OUTSIDE_RANGE = "warn"; // "warn" continues, "block" stops
+
+/** Numeric dotted compare; a "-suffix" is ignored. Returns null for a non-version. */
+export function compareVersions(left, right) {
+  const parse = (value) => {
+    const match = /^(\d+(?:\.\d+)*)(?:-.*)?$/.exec(String(value ?? "").trim());
+    return match ? match[1].split(".").map(Number) : null;
+  };
+  const a = parse(left);
+  const b = parse(right);
+  if (!a || !b) return null;
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const diff = (a[index] ?? 0) - (b[index] ?? 0);
+    if (diff) return Math.sign(diff);
+  }
+  return 0;
+}
+
+/** True when `build` lies in [min, max]. Without a range (legacy) everything is compatible. */
+export function voxVersionCompatible(build, range = CLIENT_VOX_COMPATIBILITY) {
+  if (!range?.min || !range?.max) return true;
+  const low = compareVersions(build, range.min);
+  const high = compareVersions(build, range.max);
+  return low !== null && high !== null && low >= 0 && high <= 0;
+}
+
+/** What the settings page shows about this client and the server it talks to. */
+export function describeClientRelease(status) {
+  const build = status?.build ?? null;
+  return {
+    version: CLIENT_VERSION,
+    min: CLIENT_VOX_COMPATIBILITY.min,
+    max: CLIENT_VOX_COMPATIBILITY.max,
+    serverBuild: build,
+    state: !build ? "unknown" : voxVersionCompatible(build) ? "inside" : "outside"
+  };
+}
+
 /** A server without the field (before 0.8.29) speaks protocol 1. */
 export function clientProtocolCompatible(status, protocol = CLIENT_PROTOCOL) {
   const range = status?.clientProtocol;
@@ -17,11 +62,13 @@ export function clientProtocolCompatible(status, protocol = CLIENT_PROTOCOL) {
 }
 
 export async function clientBuildReady(api, clientBuild, reloadKey, knownStatus = null) {
-  // Without a known client build (a development URL without ?v=) there is
-  // nothing to compare; reloading would only loop.
+  // Without a known client key (a development URL without ?v=) there is
+  // nothing to refresh; reloading would only loop.
   if (!clientBuild) return true;
   const status = knownStatus ?? await api.get("/status").catch(() => null);
-  if (!status?.build || status.build === clientBuild) {
+  // The cache key and the server build are independent now (ADR-140): only the
+  // server build against the declared VOX-S range decides.
+  if (!status?.build || voxVersionCompatible(status.build)) {
     sessionStorage.removeItem(reloadKey);
     if (typeof document !== "undefined") document.getElementById("clientBuildMismatch")?.remove();
     return true;
@@ -32,12 +79,12 @@ export async function clientBuildReady(api, clientBuild, reloadKey, knownStatus 
     if (!reportedMismatches.has(key)) {
       reportedMismatches.add(key);
       console.warn(compatible
-        ? `Client build ${clientBuild} differs from server ${status.build}; client protocol ${CLIENT_PROTOCOL} is compatible, continuing`
-        : `Client build ${clientBuild} does not match server ${status.build}`);
+        ? `Server ${status.build} is outside the VOX-S range ${CLIENT_VOX_COMPATIBILITY.min}-${CLIENT_VOX_COMPATIBILITY.max} of client ${CLIENT_VERSION}; client protocol ${CLIENT_PROTOCOL} is compatible, continuing`
+        : `Client ${CLIENT_VERSION} does not match server ${status.build}`);
     }
     // One reload already fetched the freshest bundle available. A compatible
-    // client keeps working (UC sign-in included); only an incompatible one stops.
-    if (compatible) return true;
+    // client keeps working (UC sign-in included); the protocol is the hard stop.
+    if (compatible && CLIENT_VOX_OUTSIDE_RANGE !== "block") return true;
     if (typeof document !== "undefined" && !document.getElementById("clientBuildMismatch")) {
       const notice = document.createElement("section");
       notice.id = "clientBuildMismatch";
@@ -49,7 +96,7 @@ export async function clientBuildReady(api, clientBuild, reloadKey, knownStatus 
       heading.textContent = "Интерфейс участника обновляется";
       heading.style.cssText = "margin:0 0 10px;font-size:24px";
       const detail = document.createElement("p");
-      detail.textContent = `Версия интерфейса ${clientBuild} несовместима с сервером ${status.build}. Повторите загрузку через несколько минут. Если сообщение остаётся, администратору нужно обновить клиент на Connect.`;
+      detail.textContent = `Версия интерфейса ${CLIENT_VERSION} (совместима с VOX-S ${CLIENT_VOX_COMPATIBILITY.min}–${CLIENT_VOX_COMPATIBILITY.max}) несовместима с сервером ${status.build}. Повторите загрузку через несколько минут. Если сообщение остаётся, администратору нужно обновить клиент на Connect.`;
       const retry = document.createElement("button");
       retry.type = "button";
       retry.textContent = "Повторить загрузку";

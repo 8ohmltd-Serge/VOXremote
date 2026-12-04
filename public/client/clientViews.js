@@ -2700,7 +2700,7 @@ function settingsHtml() {
     ${localAvDevicesHtml()}
     <div class="grid grid-2">
       <article class="panel panel-pad settings-block"><h4 class="panel-title">${uiText("settings.language.title")}</h4><label>${uiText("settings.language.title")}<select id="participantLanguage" aria-label="${uiText("settings.language.title")}">${languageOptions}</select></label><p>${uiText("settings.language.note")}</p></article>
-      <article class="panel panel-pad settings-block"><h4 class="panel-title">Версия сервера</h4><div class="status-row"><span>Релиз</span><code>${state.systemStatus?.version ? `v${escapeHtml(state.systemStatus.version)}` : "—"}</code></div><div class="status-row"><span>Сборка</span><code>${escapeHtml(state.systemStatus?.build ?? "—")}</code></div></article>
+      <article class="panel panel-pad settings-block"><h4 class="panel-title">Версия сервера</h4><div class="status-row"><span>Релиз</span><code>${state.systemStatus?.version ? `v${escapeHtml(state.systemStatus.version)}` : "—"}</code></div><div class="status-row"><span>Сборка</span><code>${escapeHtml(state.systemStatus?.build ?? "—")}</code></div>${clientReleaseRowsHtml(state.clientRelease)}</article>
       ${pinPanel}
       <article class="panel panel-pad settings-block"><h4 class="panel-title">Подключение</h4><div class="status-row"><span>Сервер</span><code>${escapeHtml(state.profile.serverUrl)}</code></div><div class="status-row"><span>Конференция</span><code>${escapeHtml(state.meeting?.title ?? state.profile.meetingId)}</code></div><div class="status-row"><span>Устройство</span><code>${escapeHtml(state.profile.deviceId)}</code></div></article>
       <article class="panel panel-pad"><h4 class="panel-title">Терминал</h4><div class="status-row"><div><strong>${escapeHtml(state.profile.displayName)}</strong><br><small>${escapeHtml(state.profile.deviceId)}</small></div><span class="chip">онлайн</span></div><div class="status-row"><div><strong>Лицензия места</strong><br><small>${escapeHtml(state.leaseId)}</small></div><span>${escapeHtml(CONFERENCE_ROLE_LABELS[state.profile.role] ?? "Участник")}</span></div></article>
@@ -2734,3 +2734,12 @@ export { toggleUcPreviewListen, playUcTestTone, canEditWorkspaceLayout, handleWo
   isEligibleForVote, canViewFiles, canUploadFiles, canShareScreen, canSpeak, votingHtml, canManageContent,
   contentHtml, partnerFor, chatPartnerId, isLiveChatSession, closeChatSessionLocally, reconcileChatSessions, ucControlHtml,
   chatHtml, requestItemsText, operationsHtml, settingsHtml, updateSignagePreviews, updateSecretaryWorkspace, refreshVoteResultsModal };
+
+// Client version and the VOX-S versions it is compatible with (ADR-140).
+function clientReleaseRowsHtml(release) {
+  if (!release) return "";
+  const note = release.state === "outside" ? "вне диапазона" : release.state === "inside" ? "в диапазоне" : "—";
+  return `<div class="status-row"><span>Интерфейс участника</span><code>${escapeHtml(release.version)}</code></div>`
+    + `<div class="status-row"><span>Совместим с VOX-S</span><code>${escapeHtml(release.min)}–${escapeHtml(release.max)}</code></div>`
+    + `<div class="status-row"><span>Этот сервер</span><code>${escapeHtml(note)}</code></div>`;
+}
