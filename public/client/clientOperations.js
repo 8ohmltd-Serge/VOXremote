@@ -31,7 +31,7 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.22-aec";
+} from "./app.js?v=0.9.23-audio";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
@@ -2173,6 +2173,38 @@ async function syncConferenceAudio() {
   await pruneUnusedViewerPeers();
 }
 
+async function reportServerAudioPlayout(entry) {
+  if (state.serverAudioSubscriber !== entry || !subscriptionHealthy(entry)) return;
+  const receiver = entry.consumers.find((consumer) => consumer.kind === "audio")?.rtpReceiver;
+  if (!receiver) return;
+  const policy = await state.api.get(`/mcu/capture-policy?meetingId=${encodeURIComponent(state.profile.meetingId)}` +
+    `&participantId=${encodeURIComponent(state.participantId)}&captureClient=2`);
+  if (state.serverAudioSubscriber !== entry) return;
+  const requested = policy.playoutSync ?? { enabled: true, targetMs: 80 };
+  let supported = "jitterBufferTarget" in receiver;
+  if (supported) try {
+    receiver.jitterBufferTarget = requested.enabled ? requested.targetMs : null;
+  } catch (_) { supported = false; }
+  const report = await receiver.getStats();
+  const inbound = [...report.values()].find((stat) => stat.type === "inbound-rtp" &&
+    (!stat.kind || stat.kind === "audio"));
+  if (!inbound || state.serverAudioSubscriber !== entry) return;
+  const next = { delay: Number(inbound.jitterBufferDelay), count: Number(inbound.jitterBufferEmittedCount) };
+  const previous = entry.playoutPrevious;
+  entry.playoutPrevious = next;
+  const count = next.count - (previous?.count ?? next.count);
+  const observedMs = count > 0 && Number.isFinite(next.delay) && Number.isFinite(previous?.delay)
+    ? Math.max(0, Math.min(4000, 1000 * (next.delay - previous.delay) / count)) : null;
+  const jitterMs = Number.isFinite(inbound.jitter) ? Math.max(0, Math.min(4000, inbound.jitter * 1000)) : null;
+  await state.api.post("/mcu/audio-playout-report", {
+    meetingId: state.profile.meetingId, participantId: state.participantId,
+    supported, enabled: supported && requested.enabled === true,
+    targetMs: requested.enabled ? requested.targetMs : null,
+    observedMs: Number.isFinite(observedMs) ? observedMs : null,
+    jitterMs, packetsLost: Math.max(0, Math.min(1_000_000, Math.trunc(Number(inbound.packetsLost) || 0)))
+  });
+}
+
 async function reconcileServerAudioMix() {
   const device = await getMcuDevice();
   const candidates = await state.api.get(
@@ -2224,6 +2256,9 @@ async function reconcileServerAudioMix() {
     const previous = state.serverAudioSubscriber;
     state.serverAudioSubscriber = { producerId: candidate.producerId, transport, consumers, audio,
       connectionState: transport.connectionState, disconnectedAt: null, needsReplacement: false };
+    const entry = state.serverAudioSubscriber;
+    entry.playoutTimer = setInterval(() => reportServerAudioPlayout(entry).catch(() => {}), 5_000);
+    void reportServerAudioPlayout(entry).catch(() => {});
     state.serverAudioMedia = media;
     observeReceiveTransport(state.serverAudioSubscriber, () => state.serverAudioSubscriber?.transport === transport,
       () => watchServerAudioMix().catch(() => {}));
@@ -2246,6 +2281,7 @@ async function watchServerAudioMix() {
 
 async function closeServerAudioSubscriber(entry = state.serverAudioSubscriber) {
   if (!entry) return;
+  clearInterval(entry.playoutTimer);
   if (entry === state.serverAudioSubscriber) { state.serverAudioSubscriber = null; state.serverAudioMedia = null; }
   if (entry.audio && entry.audio === state.serverAudioElement && state.serverAudioSubscriber?.audio !== entry.audio) {
     entry.audio.pause();

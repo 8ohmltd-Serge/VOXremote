@@ -12,8 +12,8 @@ export const CLIENT_PROTOCOL = 1;
 // to `max` inclusive (ADR-140). The server build is only an identifier of the
 // server; it is no longer the client version. Release scripts read these values
 // from this file. Raise `max` only after the pair was checked.
-export const CLIENT_VERSION = "0.9.22";
-export const CLIENT_VOX_COMPATIBILITY = Object.freeze({ min: "0.9.15", max: "0.9.22" });
+export const CLIENT_VERSION = "0.9.23";
+export const CLIENT_VOX_COMPATIBILITY = Object.freeze({ min: "0.9.15", max: "0.9.23" });
 // What a protocol-compatible client does when the server is outside the range.
 export const CLIENT_VOX_OUTSIDE_RANGE = "warn"; // "warn" continues, "block" stops
 
