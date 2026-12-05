@@ -31,11 +31,11 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.21-aec";
+} from "./app.js?v=0.9.22-aec";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture,
+import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture, markMicrophoneCapturePolicy,
   switchMicrophoneCapture } from "./capturePolicy.js";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
@@ -940,7 +940,7 @@ function reconcileMicrophoneCapturePolicy() {
         previous.readyState !== "live") return false;
     if (!microphonePolicyNeedsReopen(previous, policy)) return false;
     try {
-      await switchMicrophoneCapture({ previous, policy,
+      const replacement = await switchMicrophoneCapture({ previous, policy,
         acquire: async () => navigator.mediaDevices.getUserMedia({ audio: policy.audio, video: false }),
         commit: async (replacement) => {
           if (state.api !== api || state.profile?.meetingId !== meetingId ||
@@ -958,7 +958,10 @@ function reconcileMicrophoneCapturePolicy() {
         }
       });
       state.microphonePolicyBlocked = false;
-      notify(policy.serverAec ? "Микрофон переключён на эхоподавление AudioCore." :
+      notify(policy.serverAec && policy.forceOnEndpointProcessed &&
+        replacement.getSettings?.()?.echoCancellation !== false
+        ? "Микрофон подключён. AudioCore обрабатывает звук вместе с обработкой браузера."
+        : policy.serverAec ? "Микрофон переключён на эхоподавление AudioCore." :
         "Микрофон переключён на эхоподавление браузера.", 6000);
       return true;
     } catch (error) {
@@ -990,6 +993,7 @@ async function openMicrophone() {
   if (!track) throw new Error("Браузер не открыл микрофон. Проверьте разрешение и повторите.");
   try { requireVerifiedServerCapture(track, capturePolicy); }
   catch (error) { audio.getTracks().forEach((item) => item.stop()); throw error; }
+  markMicrophoneCapturePolicy(track, capturePolicy);
   state.localMedia ??= new MediaStream();
   state.localMedia.addTrack(track);
   state.microphonePolicyBlocked = false;

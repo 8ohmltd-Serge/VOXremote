@@ -1,30 +1,42 @@
 // A meeting profile can move AEC/NS/AGC from the browser to AudioCore.
 // A failed policy request keeps the established endpoint processing path.
 export async function microphoneCapturePolicy(api, meetingId, participantId, device, { strict = false } = {}) {
-  let serverAec = false;
+  let serverAec = false, forceOnEndpointProcessed = false;
   if (strict && (!meetingId || !participantId)) throw new Error("Сеанс микрофона не определён.");
   if (meetingId && participantId) {
     try {
-      const policy = await api.get(`/mcu/capture-policy?meetingId=${encodeURIComponent(meetingId)}&participantId=${encodeURIComponent(participantId)}`);
+      const policy = await api.get(`/mcu/capture-policy?meetingId=${encodeURIComponent(meetingId)}&participantId=${encodeURIComponent(participantId)}&captureClient=2`);
       if (strict && typeof policy?.serverAec !== "boolean") throw new Error("Сервер не подтвердил режим эхоподавления.");
       serverAec = policy?.serverAec === true;
+      forceOnEndpointProcessed = serverAec && policy?.forceOnEndpointProcessed === true;
     } catch (error) {
       if (strict) throw error;
       // Initial capture keeps endpoint AEC when the policy is unavailable.
     }
   }
-  return { serverAec, audio: { ...device,
+  return { serverAec, forceOnEndpointProcessed, audio: { ...device,
     echoCancellation: !serverAec, noiseSuppression: !serverAec,
     autoGainControl: !serverAec } };
 }
 
 export function requireVerifiedServerCapture(track, policy) {
-  if (!policy.serverAec) return;
+  if (!policy.serverAec || policy.forceOnEndpointProcessed) return;
   const settings = track?.getSettings?.() ?? {};
   if (settings.echoCancellation !== false || settings.noiseSuppression !== false ||
       settings.autoGainControl !== false) {
     throw new Error("Микрофон не подключён: браузер не подтвердил отключение своей обработки звука. Для серверного эхоподавления откройте пульт в другом браузере или выберите другое устройство.");
   }
+}
+
+// A browser may ignore the requested AEC setting. Once a track was acquired
+// under the forced policy, repeated profile/SSE notifications must not reopen
+// it endlessly merely because getSettings() still reports endpoint AEC.
+const capturePolicyByTrack = new WeakMap();
+export function markMicrophoneCapturePolicy(track, policy) {
+  if (track) capturePolicyByTrack.set(track, {
+    serverAec: policy.serverAec === true,
+    forceOnEndpointProcessed: policy.forceOnEndpointProcessed === true
+  });
 }
 
 // An already opened track keeps its original getUserMedia processing when a
@@ -33,6 +45,10 @@ export function requireVerifiedServerCapture(track, policy) {
 export function microphonePolicyNeedsReopen(track, policy) {
   if (!track || track.readyState !== "live") return false;
   const settings = track.getSettings?.() ?? {};
+  if (policy.serverAec && policy.forceOnEndpointProcessed) {
+    const captured = capturePolicyByTrack.get(track);
+    return !captured?.serverAec || !captured?.forceOnEndpointProcessed;
+  }
   if (policy.serverAec) return settings.echoCancellation !== false ||
     settings.noiseSuppression !== false || settings.autoGainControl !== false;
   // Returning to endpoint AEC must replace a track whose browser processing
@@ -56,6 +72,7 @@ export async function switchMicrophoneCapture({ previous, policy, acquire, commi
       catch (rollbackError) { error.rollbackError = rollbackError; }
       throw error;
     }
+    markMicrophoneCapturePolicy(replacement, policy);
     previous.stop();
     return replacement;
   } catch (error) {
