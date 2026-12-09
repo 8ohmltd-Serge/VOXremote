@@ -152,7 +152,8 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     event.preventDefault();
     const item = getState().roomControl?.panel.controls.find((control) => control.id === id);
     const action = item?.eventActions?.press ?? { action: item?.action, targetPageId: item?.targetPageId };
-    if (action?.action === "none") return;
+    const releaseAction = item?.eventActions?.release;
+    if (action?.action === "none" && !["navigate", "popup-open", "popup-close", "popup-toggle"].includes(releaseAction?.action)) return;
     if (["navigate", "popup-open", "popup-close", "popup-toggle"].includes(action?.action)) {
       void send(id, "press", item?.type === "button" ? item.value ?? true : true);
       button.focus({ preventScroll: true });
@@ -199,8 +200,10 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     }
   }
   function paintCircular(control, item, value) {
-    const current = Number.isFinite(Number(value)) ? Number(value) : item.min;
-    const degrees = Math.max(0, Math.min(360, (current - item.min) / (item.max - item.min) * 360));
+    const raw = value && typeof value === "object" ? value.value : value;
+    const min = Number(item.min) || 0, max = Number(item.max) || 100;
+    const current = Number.isFinite(Number(raw)) ? Number(raw) : min;
+    const degrees = Math.max(0, Math.min(360, Math.round((current - min) / (max - min) * 3600) / 10));
     const fill = validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229";
     const empty = validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC";
     control.style.background = item.fillDirection === "counterclockwise"

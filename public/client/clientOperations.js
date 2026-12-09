@@ -31,7 +31,7 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.26-audio";
+} from "./app.js?v=0.9.32";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";

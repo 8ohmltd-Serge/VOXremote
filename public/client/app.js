@@ -57,7 +57,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.26-audio"), import("./clientOperations.js?v=0.9.26-audio"), import("./roomControlEvents.js?v=0.9.26-audio")
+    import("./clientViews.js?v=0.9.32"), import("./clientOperations.js?v=0.9.32"), import("./roomControlEvents.js?v=0.9.32")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -2724,9 +2724,10 @@ function handlePageAction(event, target) {
   if (action === "report-up") runAction(() => moveLiveReport(target.dataset.presenterId, -1), "Очередь обновлена");
   if (action === "report-down") runAction(() => moveLiveReport(target.dataset.presenterId, 1), "Очередь обновлена");
   if (action === "presenter-workplace") runAction(() => assignPresenterWorkplace(target.dataset.presenterId), "Место докладчика назначено");
-  if (["presenter-call", "presenter-confirm", "presenter-finish"].includes(action)) {
+  if (["presenter-call", "presenter-confirm", "presenter-finish", "presenter-cancel"].includes(action)) {
     const operation = action.slice("presenter-".length);
-    const labels = { call: "Докладчик вызван", confirm: "Рабочее место подключается", finish: "Доклад завершён" };
+    const labels = { call: "Докладчик вызван", confirm: "Рабочее место подключается",
+      finish: "Доклад завершён", cancel: "Вызов докладчика отменён" };
     runAction(() => state.api.post(`/meetings/${state.profile.meetingId}/presenters/${encodeURIComponent(target.dataset.presenterId)}/${operation}`), labels[operation]);
   }
   if (action === "start-aes67") runAction(startAes67, "AES67 / RTP L24 включён");

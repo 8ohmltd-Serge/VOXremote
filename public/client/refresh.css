@@ -503,6 +503,12 @@ body.has-modal .headphone-warning { z-index: 1; }
 
 /* A-08: phone agenda bar: actions drop under the title, the dangerous one stands apart */
 .conference-agenda-danger { display: inline-flex; margin-left: 10px; padding-left: 10px; border-left: 1px solid #ded9d3; }
+.conference-agenda-actions{gap:8px!important}
+.conference-agenda-actions>[data-action="edit-agenda"],.conference-agenda-actions>[data-action="view-agenda"],
+.conference-agenda-actions>[data-action="pause-conference"],.conference-agenda-actions>[data-action="resume-conference"],
+.conference-agenda-actions .conference-close-action{min-width:112px;min-height:40px}
+.presenter-schedule-actions{gap:8px}
+#microphoneDock .document-viewer-badge,#microphoneDock .document-viewer-stop{height:50px;min-height:50px}
 @media (max-width: 760px) {
   #appView .conference-agenda-bar { grid-template-columns: 34px minmax(0, 1fr); row-gap: 8px; }
   #appView .conference-agenda-bar .conference-agenda-actions { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }

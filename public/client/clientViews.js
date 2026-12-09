@@ -45,7 +45,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.26-audio";
+} from "./app.js?v=0.9.32";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -293,8 +293,9 @@ function roomControlCompound(item, value) {
 function roomControlSpecial(item, value) {
   if (item.type === "circular-level") {
     const min = Number(item.min) || 0, max = Number(item.max) || 100;
-    const current = Number.isFinite(Number(value)) ? Number(value) : min;
-    const degrees = Math.max(0, Math.min(360, (current - min) / (max - min) * 360));
+    const raw = value && typeof value === "object" ? value.value : value;
+    const current = Number.isFinite(Number(raw)) ? Number(raw) : min;
+    const degrees = Math.max(0, Math.min(360, Math.round((current - min) / (max - min) * 3600) / 10));
     const fill = validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229";
     const empty = validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC";
     const background = validControlColor(item.levelBackgroundColor) ? item.levelBackgroundColor : "#FFFFFF";
@@ -315,7 +316,7 @@ function roomControlSpecial(item, value) {
 function roomControlBackground(background) {
   if (background?.type === "image" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(background.image ?? "")) {
     const size = background.stretch === "none" ? "auto" : background.stretch === "full" ? "100% 100%" : "cover";
-    return `background:url("${background.image}") center / ${size} no-repeat;`;
+    return `background:url('${background.image}') center / ${size} no-repeat;`;
   }
   if (background?.type === "gradient") return `background:linear-gradient(135deg,${validControlColor(background.color) ? background.color : "#fff"},${validControlColor(background.colorEnd) ? background.colorEnd : "#fff"});`;
   return `background:${validControlColor(background?.color) ? background.color : "#f4f2ef"};`;
@@ -372,7 +373,11 @@ export function roomControlHtml() {
     if (item.type === "text-input") return `<div class="room-control-tile"${geometry}><input class="room-control-text-input" data-room-control-text="${escapeHtml(item.id)}" type="text" value="${escapeHtml(value ?? "")}" placeholder="${escapeHtml(item.placeholder ?? "")}" aria-label="${escapeHtml(item.label || item.id)}"></div>`;
     const tileMin = Number.isFinite(Number(item.min)) ? Number(item.min) : 0;
     const tileMax = Number.isFinite(Number(item.max)) ? Number(item.max) : 100;
-    if (item.type === "slider") return `<div class="room-control-tile"${geometry}><label class="room-control-slider orientation-${escapeHtml(item.orientation ?? "horizontal")}" style="--level-fill:${validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229"};--level-empty:${validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC"};--level-width:${item.levelTrackWidth ?? 8}px;--level-control-length:${item.levelControlSize ?? 100}%;--level-background:${validControlColor(item.levelBackgroundColor) ? item.levelBackgroundColor : "#fff"}">${icon}<span>${escapeHtml(item.label)}</span><input type="range" class="knob-${escapeHtml(item.levelKnob ?? "round")}" min="${tileMin}" max="${tileMax}" value="${Number.isFinite(value) ? value : tileMin}" data-room-control-slider="${escapeHtml(item.id)}"><output>${Number.isFinite(value) ? value : tileMin}</output></label></div>`;
+    if (item.type === "slider") {
+      const raw = value && typeof value === "object" ? value.value : value;
+      const level = Number.isFinite(Number(raw)) ? Number(raw) : tileMin;
+      return `<div class="room-control-tile"${geometry}><label class="room-control-slider orientation-${escapeHtml(item.orientation ?? "horizontal")}" style="--level-fill:${validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229"};--level-empty:${validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC"};--level-width:${item.levelTrackWidth ?? 8}px;--level-control-length:${item.levelControlSize ?? 100}%;--level-background:${validControlColor(item.levelBackgroundColor) ? item.levelBackgroundColor : "#fff"}">${icon}<span>${escapeHtml(item.label)}</span><input type="range" class="knob-${escapeHtml(item.levelKnob ?? "round")}" min="${tileMin}" max="${tileMax}" value="${level}" data-room-control-slider="${escapeHtml(item.id)}"><output>${level}</output></label></div>`;
+    }
     if (["circular-level", "dpad"].includes(item.type)) return `<div class="room-control-tile"${geometry}>${roomControlSpecial(item, value)}</div>`;
     if (["keypad", "updown"].includes(item.type)) return `<div class="room-control-tile"${geometry}>${roomControlCompound(item, value)}</div>`;
     const detail = !selectedState && item.type === "multistate" ? "Состояние неизвестно" : "";
@@ -1438,6 +1443,8 @@ function conferenceHtml() {
     state.profile.role === "chair" && can("conference.roster"));
   const presenterButton = showPresenterSchedule && presenterAction
     ? `<button class="button button-secondary" data-action="${presenterAction[0]}" data-presenter-id="${escapeHtml(currentPresenter.id)}" title="${escapeHtml(presenterAction[2] && !currentSeat?.online ? "Устройство рабочего места не подключено" : presenterAction[1])}" ${presenterAction[2] ? "disabled" : ""}>${presenterAction[1]}</button>` : "";
+  const cancelPresenterButton = showPresenterSchedule && currentPresenter && currentSession?.status === "pending"
+    ? `<button class="button button-quiet" data-action="presenter-cancel" data-presenter-id="${escapeHtml(currentPresenter.id)}">Отменить вызов</button>` : "";
   const presenterQueue = scheduledPresenters.map((item) => {
     const seat = item.reportSeatMode === "remote" || item.remote === true ? { online: true, name: "Удалённо" } :
       item.reportSeatMode === "own" ? { online: true, name: "С собственного места" } :
@@ -1456,7 +1463,7 @@ function conferenceHtml() {
     return `<div class="status-row presenter-row ${currentPresenter?.id === item.id ? "is-current" : ""}"><span class="presenter-order">${escapeHtml(String(item.reportOrder ?? "—"))}</span><div class="presenter-row-copy"><div class="presenter-name-line"><strong>${escapeHtml(item.displayName)}</strong>${reorder}</div><small>${escapeHtml(seat?.name ?? "Место не задано")}${item.temporaryPresenterSeat ? " · временное место" : ""} · ${status}</small></div>${priorityCall ? `<div class="presenter-row-actions">${priorityCall}</div>` : ""}</div>`;
   }).join("") || `<div class="empty">Докладчики не назначены.</div>`;
   const rosterButton = can("conference.roster") ? `<button class="button button-quiet" data-action="edit-live-roster">Изменить состав</button>` : "";
-  const presenterSchedule = showPresenterSchedule ? `<section class="presenter-schedule"><div class="section-title-row presenter-schedule-head"><h5>Порядок докладов</h5><span class="count-badge">${scheduledPresenters.length}</span><div class="presenter-schedule-actions">${rosterButton}${presenterButton}</div></div>${presenterQueue}</section>` : "";
+  const presenterSchedule = showPresenterSchedule ? `<section class="presenter-schedule"><div class="section-title-row presenter-schedule-head"><h5>Порядок докладов</h5><span class="count-badge">${scheduledPresenters.length}</span><div class="presenter-schedule-actions">${rosterButton}${presenterButton}${cancelPresenterButton}</div></div>${presenterQueue}</section>` : "";
   const canManageAgenda = can("conference.agenda");
   const agenda = state.meeting.agenda ?? [];
   const activeAgenda = agenda.find((item) => item.id === state.meeting.activeAgendaItemId);
