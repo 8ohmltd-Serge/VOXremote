@@ -1,4 +1,5 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
+import { circularPaint } from "./circularLevel.js";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
   roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.15-list";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
@@ -45,7 +46,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.34";
+} from "./app.js?v=0.9.35";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -292,17 +293,18 @@ function roomControlCompound(item, value) {
 
 function roomControlSpecial(item, value) {
   if (item.type === "circular-level") {
-    const min = Number(item.min) || 0, max = Number(item.max) || 100;
+    const min = Number.isFinite(Number(item.min)) ? Number(item.min) : 0;
+    const max = Number.isFinite(Number(item.max)) ? Number(item.max) : 100;
     const raw = value && typeof value === "object" ? value.value : value;
     const current = Number.isFinite(Number(raw)) ? Number(raw) : min;
-    const degrees = Math.max(0, Math.min(360, Math.round((current - min) / (max - min) * 3600) / 10));
     const fill = validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229";
     const empty = validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC";
     const background = validControlColor(item.levelBackgroundColor) ? item.levelBackgroundColor : "#FFFFFF";
-    const gradient = item.fillDirection === "counterclockwise"
-      ? `conic-gradient(${empty} ${360 - degrees}deg,${fill} 0)`
-      : `conic-gradient(${fill} ${degrees}deg,${empty} 0)`;
-    return `<div class="room-control-circular" data-room-control-circular="${escapeHtml(item.id)}" role="slider" tabindex="0" aria-label="${escapeHtml(item.label || item.id)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${current}" style="background:${gradient};--level-hole:${Math.max(28, 100 - (item.levelTrackWidth ?? 8) * 2)}%;--level-background:${background}"><span class="room-control-circular-center"><span>${escapeHtml(item.label)}</span><output>${current}</output></span></div>`;
+    const center = validControlColor(item.levelCenterColor) ? item.levelCenterColor : "#FFFFFF";
+    const knob = validControlColor(item.levelKnobColor) ? item.levelKnobColor : "#111111";
+    const { gradient, angle } = circularPaint({ ...item, levelFillColor: fill, levelEmptyColor: empty }, current);
+    const knobStyle = ["round", "square", "line", "needle", "needle-thin", "none"].includes(item.levelKnob) ? item.levelKnob : "round";
+    return `<div class="room-control-circular knob-${knobStyle}" data-room-control-circular="${escapeHtml(item.id)}" role="slider" tabindex="0" aria-label="${escapeHtml(item.label || item.id)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${current}" style="${roomControlBorderVars(item)}--level-hole:${Math.max(28, 100 - (item.levelTrackWidth ?? 8) * 2)}%;--level-background:${background};--level-center:${center};--level-knob:${knob};--knob-angle:${angle}deg"><span class="room-control-circular-track" style="background:${gradient}"></span><span class="room-control-circular-center"><span>${escapeHtml(item.label)}</span><output>${current}</output></span><span class="room-control-circular-knob" aria-hidden="true"><i></i></span></div>`;
   }
   if (item.type !== "dpad") return "";
   const mode = ["4", "8", "joystick"].includes(item.dpadMode) ? item.dpadMode : "4";
@@ -376,7 +378,7 @@ export function roomControlHtml() {
     if (item.type === "slider") {
       const raw = value && typeof value === "object" ? value.value : value;
       const level = Number.isFinite(Number(raw)) ? Number(raw) : tileMin;
-      return `<div class="room-control-tile"${geometry}><label class="room-control-slider orientation-${escapeHtml(item.orientation ?? "horizontal")}" style="--level-fill:${validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229"};--level-empty:${validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC"};--level-width:${item.levelTrackWidth ?? 8}px;--level-control-length:${item.levelControlSize ?? 100}%;--level-background:${validControlColor(item.levelBackgroundColor) ? item.levelBackgroundColor : "#fff"}">${icon}<span>${escapeHtml(item.label)}</span><input type="range" class="knob-${escapeHtml(item.levelKnob ?? "round")}" min="${tileMin}" max="${tileMax}" value="${level}" data-room-control-slider="${escapeHtml(item.id)}"><output>${level}</output></label></div>`;
+      return `<div class="room-control-tile"${geometry}><label class="room-control-slider orientation-${escapeHtml(item.orientation ?? "horizontal")}" style="--level-fill:${validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229"};--level-empty:${validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC"};--level-knob:${validControlColor(item.levelKnobColor) ? item.levelKnobColor : "#ED3229"};--level-width:${item.levelTrackWidth ?? 8}px;--level-control-length:${item.levelControlSize ?? 100}%;--level-background:${validControlColor(item.levelBackgroundColor) ? item.levelBackgroundColor : "#fff"}">${icon}<span>${escapeHtml(item.label)}</span><input type="range" class="knob-${escapeHtml(item.levelKnob ?? "round")}" min="${tileMin}" max="${tileMax}" value="${level}" data-room-control-slider="${escapeHtml(item.id)}"><output>${level}</output></label></div>`;
     }
     if (["circular-level", "dpad"].includes(item.type)) return `<div class="room-control-tile"${geometry}>${roomControlSpecial(item, value)}</div>`;
     if (["keypad", "updown"].includes(item.type)) return `<div class="room-control-tile"${geometry}>${roomControlCompound(item, value)}</div>`;

@@ -1,4 +1,5 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
+import { circularArc, circularDragValue, circularPaint, circularPointerAngle, circularRatio } from "./circularLevel.js";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
   roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.15-list";
 
@@ -201,14 +202,13 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
   }
   function paintCircular(control, item, value) {
     const raw = value && typeof value === "object" ? value.value : value;
-    const min = Number(item.min) || 0, max = Number(item.max) || 100;
+    const min = Number.isFinite(Number(item.min)) ? Number(item.min) : 0;
     const current = Number.isFinite(Number(raw)) ? Number(raw) : min;
-    const degrees = Math.max(0, Math.min(360, Math.round((current - min) / (max - min) * 3600) / 10));
     const fill = validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229";
     const empty = validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC";
-    control.style.background = item.fillDirection === "counterclockwise"
-      ? `conic-gradient(${empty} ${360 - degrees}deg,${fill} 0)`
-      : `conic-gradient(${fill} ${degrees}deg,${empty} 0)`;
+    const { gradient, angle } = circularPaint({ ...item, levelFillColor: fill, levelEmptyColor: empty }, current);
+    control.querySelector(".room-control-circular-track").style.background = gradient;
+    control.style.setProperty("--knob-angle", `${angle}deg`);
     control.setAttribute("aria-valuenow", String(current));
     control.querySelector("output").textContent = String(current);
   }
@@ -218,12 +218,9 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     if (!item) return;
     let value;
     if (item.type === "circular-level") {
-      const box = control.getBoundingClientRect();
-      let angle = Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2) * 180 / Math.PI + 90;
-      if (angle < 0) angle += 360;
-      if (item.fillDirection === "counterclockwise") angle = (360 - angle) % 360;
-      const step = Math.max(1, (item.max - item.min) / 100);
-      value = Math.max(item.min, Math.min(item.max, item.min + Math.round((angle / 360 * (item.max - item.min)) / step) * step));
+      const gesture = specialPointers.get(control);
+      if (!gesture) return;
+      value = circularDragValue(item, gesture, circularPointerAngle(control.getBoundingClientRect(), event));
       if (item.feedbackMode !== "channel") {
         getState().roomControl.state[item.stateKey] = value;
         page.querySelectorAll(`[data-room-control-circular="${CSS.escape(id)}"]`).forEach((node) => paintCircular(node, item, value));
@@ -319,9 +316,15 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
       event.preventDefault(); special.setPointerCapture(event.pointerId);
       const id = special.dataset.roomControlCircular ?? special.closest("[data-room-control-dpad]")?.dataset.roomControlDpad;
       const item = getState().roomControl?.panel.controls.find((entry) => entry.id === id);
-      specialPointers.set(special, { pointerId: event.pointerId, sentAt: 0, value: null,
+      const raw = getState().roomControl?.state?.[item?.stateKey];
+      const initial = Number(raw && typeof raw === "object" ? raw.value : raw);
+      const value = Number.isFinite(initial) ? initial : Number(item?.min) || 0;
+      specialPointers.set(special, { pointerId: event.pointerId, sentAt: 0,
+        value: item?.type === "circular-level" ? value : null,
+        lastAngle: circularPointerAngle(special.getBoundingClientRect(), event),
+        progress: item?.type === "circular-level" ? circularRatio(item, value) * circularArc(item).span : 0,
         id, type: item?.type, dpadMode: item?.dpadMode, route: eventRoute() });
-      moveSpecial(special, event);
+      if (item?.type !== "circular-level") moveSpecial(special, event);
       return;
     }
     const button = event.target.closest("[data-room-control-button]");
@@ -461,12 +464,11 @@ export function applyRoomControlPush(state, payload) {
   if (item.type === "circular-level") {
     for (const control of document.querySelectorAll(`[data-room-control-circular="${CSS.escape(item.id)}"]`)) {
       const current = Number.isFinite(Number(payload.value)) ? Number(payload.value) : item.min;
-      const degrees = Math.max(0, Math.min(360, (current - item.min) / (item.max - item.min) * 360));
       const fill = validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229";
       const empty = validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC";
-      control.style.background = item.fillDirection === "counterclockwise"
-        ? `conic-gradient(${empty} ${360 - degrees}deg,${fill} 0)`
-        : `conic-gradient(${fill} ${degrees}deg,${empty} 0)`;
+      const { gradient, angle } = circularPaint({ ...item, levelFillColor: fill, levelEmptyColor: empty }, current);
+      control.querySelector(".room-control-circular-track").style.background = gradient;
+      control.style.setProperty("--knob-angle", `${angle}deg`);
       control.setAttribute("aria-valuenow", String(current));
       control.querySelector("output").textContent = String(current);
     }
