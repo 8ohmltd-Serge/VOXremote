@@ -1,22 +1,23 @@
 // A meeting profile can move AEC/NS/AGC from the browser to AudioCore.
 // A failed policy request keeps the established endpoint processing path.
 export async function microphoneCapturePolicy(api, meetingId, participantId, device, { strict = false } = {}) {
-  let serverAec = false, forceOnEndpointProcessed = false;
+  let serverAec = false, forceOnEndpointProcessed = false, cleanInput = false;
   if (strict && (!meetingId || !participantId)) throw new Error("Сеанс микрофона не определён.");
   if (meetingId && participantId) {
     try {
       const policy = await api.get(`/mcu/capture-policy?meetingId=${encodeURIComponent(meetingId)}&participantId=${encodeURIComponent(participantId)}&captureClient=2`);
       if (strict && typeof policy?.serverAec !== "boolean") throw new Error("Сервер не подтвердил режим эхоподавления.");
       serverAec = policy?.serverAec === true;
+      cleanInput = policy?.cleanInput === true;
       forceOnEndpointProcessed = serverAec && policy?.forceOnEndpointProcessed === true;
     } catch (error) {
       if (strict) throw error;
       // Initial capture keeps endpoint AEC when the policy is unavailable.
     }
   }
-  return { serverAec, forceOnEndpointProcessed, audio: { ...device,
-    echoCancellation: !serverAec, noiseSuppression: !serverAec,
-    autoGainControl: !serverAec } };
+  return { serverAec, forceOnEndpointProcessed, cleanInput, audio: { ...device,
+    echoCancellation: cleanInput || !serverAec, noiseSuppression: cleanInput ? false : !serverAec,
+    autoGainControl: cleanInput ? false : !serverAec } };
 }
 
 export function requireVerifiedServerCapture(track, policy) {
@@ -35,6 +36,7 @@ const capturePolicyByTrack = new WeakMap();
 export function markMicrophoneCapturePolicy(track, policy) {
   if (track) capturePolicyByTrack.set(track, {
     serverAec: policy.serverAec === true,
+    cleanInput: policy.cleanInput === true,
     forceOnEndpointProcessed: policy.forceOnEndpointProcessed === true
   });
 }
@@ -45,8 +47,10 @@ export function markMicrophoneCapturePolicy(track, policy) {
 export function microphonePolicyNeedsReopen(track, policy) {
   if (!track || track.readyState !== "live") return false;
   const settings = track.getSettings?.() ?? {};
+  const captured = capturePolicyByTrack.get(track);
+  if (policy.cleanInput && !captured?.cleanInput) return true;
+  if (!policy.cleanInput && captured?.cleanInput) return true;
   if (policy.serverAec && policy.forceOnEndpointProcessed) {
-    const captured = capturePolicyByTrack.get(track);
     return !captured?.serverAec || !captured?.forceOnEndpointProcessed;
   }
   if (policy.serverAec) return settings.echoCancellation !== false ||

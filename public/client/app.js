@@ -13,7 +13,7 @@ import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expand
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.34";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -57,7 +57,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.33"), import("./clientOperations.js?v=0.9.33"), import("./roomControlEvents.js?v=0.9.33")
+    import("./clientViews.js?v=0.9.34"), import("./clientOperations.js?v=0.9.34"), import("./roomControlEvents.js?v=0.9.34")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -539,7 +539,10 @@ const state = {
   serverAudioElement: null,
   serverAudioSync: null,
   audioUnlockRequired: false,
-  headphonesReady: sessionStorage.getItem("edge-s-headphones-ready") === "1",
+  headphoneChoice: null,
+  audioOutputPosting: null,
+  audioOutputPendingMode: null,
+  postAudioOutputMode,
   voteSelections: new Map(),
   refreshTimer: null,
   eventAbort: null,
@@ -915,6 +918,9 @@ function clearActiveSession() {
 function enterApplication({ api, profile, leaseId, participantId }) {
   cancelRestoreRetry();
   Object.assign(state, { api, profile, leaseId, participantId, roomSeatPromptOpen: false, roomSeatDismissed: false });
+  state.headphoneChoice = null;
+  state.audioOutputPosting = null;
+  state.audioOutputPendingMode = null;
   state.icePath = "unknown";
   state.iceTransportPaths.clear();
   state.iceServers = [];
@@ -1776,6 +1782,13 @@ async function startEventStream() {
         let eventPayload = null;
         try { eventPayload = dataLine ? JSON.parse(dataLine.slice(5).trim())?.payload : null; } catch (_) {}
         if (eventType === "connected") {
+          if (state.eventReconnectAttempts > 0 && state.headphoneChoice === "headphones") {
+            state.headphoneChoice = null;
+            void closeServerAudioSubscriber();
+            void postAudioOutputMode("speaker").catch(() => {});
+            void updateHeadphoneWarning();
+            notify("Связь восстановлена. Подтвердите наушники заново.");
+          }
           state.eventReconnectAttempts = 0;
           setEventConnectionStatus(true);
           void pollSignaling();
@@ -1787,6 +1800,14 @@ async function startEventStream() {
           return;
         }
         else if (eventType === "mediaplane.audio-input-meters") applyAudioMeters(eventPayload);
+        else if (eventType === "participant.output-mode-revoked" &&
+            eventPayload?.participantId === state.participantId) {
+          state.headphoneChoice = null;
+          void updateHeadphoneWarning();
+          notify(eventPayload.reason === "feedback-detected"
+            ? "Обнаружена акустическая петля. Включена защита динамика; проверьте наушники."
+            : "Подтвердите наушники заново для этого места.");
+        }
         else if (eventType === "media.profile-bound") {
           schedulePushRefresh(eventType);
           if (eventPayload?.meetingId === state.profile?.meetingId) {
@@ -1794,6 +1815,12 @@ async function startEventStream() {
               notify(`Профиль звука изменён. Микрофон не переключился: ${error.message}`, 12000,
                 { tone: "error" }));
           }
+        }
+        else if (eventType === "participant.updated" && eventPayload?.participantId === state.participantId) {
+          schedulePushRefresh(eventType);
+          if (reconcileMicrophoneCapturePolicy) void reconcileMicrophoneCapturePolicy().catch((error) =>
+            notify(`Место изменено. Микрофон не переключился: ${error.message}`, 12000,
+              { tone: "error" }));
         }
         else if (eventType === "control.state-changed") pushRoomControlState?.(eventPayload);
         else if (eventType === "control.page-command") pushRoomControlPage?.(eventPayload);
@@ -2880,11 +2907,53 @@ $("#enableAudioBtn").addEventListener("click", () => {
   state.serverAudioElement?.play().then(updateAudioUnlock).catch(() => notify("Не удалось включить звук. Проверьте разрешения браузера."));
 });
 $("#headphonesReadyBtn").addEventListener("click", () => {
-  state.headphonesReady = true;
-  sessionStorage.setItem("edge-s-headphones-ready", "1");
-  updateHeadphoneWarning();
-  ensureAudioContext().then(() => watchServerAudioMix()).catch(() => {});
+  void chooseAudioOutput("headphones");
 });
+$("#speakerReadyBtn").addEventListener("click", () => { void chooseAudioOutput("speaker"); });
+$("#audioOutputModeBtn").addEventListener("click", () => {
+  state.headphoneChoice = null;
+  void updateHeadphoneWarning();
+  void closeServerAudioSubscriber();
+  void postAudioOutputMode("speaker").catch((error) =>
+    notify(`Не удалось вернуть защиту динамика: ${error.message}`));
+});
+
+function postAudioOutputMode(mode, confirm = false) {
+  if (!confirm && state.audioOutputPosting && state.audioOutputPendingMode === mode)
+    return state.audioOutputPosting;
+  const { api, profile, participantId } = state;
+  const pending = state.audioOutputPosting ?? Promise.resolve();
+  const request = pending.catch(() => {}).then(() => api.post("/mcu/participant-output-mode", {
+    meetingId: profile.meetingId, participantId, mode, confirm
+  }));
+  state.audioOutputPosting = request;
+  state.audioOutputPendingMode = mode;
+  const clear = () => {
+    if (state.audioOutputPosting === request) {
+      state.audioOutputPosting = null;
+      state.audioOutputPendingMode = null;
+    }
+  };
+  request.then(clear, clear);
+  return request;
+}
+
+async function chooseAudioOutput(mode) {
+  if (!state.api || !state.profile?.meetingId || !state.participantId) return;
+  state.headphoneChoice = mode;
+  try {
+    await postAudioOutputMode(mode, true);
+  } catch (error) {
+    state.headphoneChoice = null;
+    await closeServerAudioSubscriber();
+    await updateHeadphoneWarning();
+    notify(`Не удалось изменить выход звука: ${error.message}`);
+    return;
+  }
+  await updateHeadphoneWarning();
+  ensureAudioContext().then(() => watchServerAudioMix()).catch((error) =>
+    notify(`Режим выхода принят, но звук недоступен: ${error.message}`));
+}
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js", { scope: "/client/" }).catch(() => {});
@@ -2919,6 +2988,13 @@ async function bootstrapClient() {
 bootstrapClient().catch((error) => connectError(`Ошибка запуска: ${error.message}`));
 
 navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+  if (state.headphoneChoice === "headphones") {
+    state.headphoneChoice = null;
+    void closeServerAudioSubscriber();
+    void postAudioOutputMode("speaker").catch((error) =>
+      notify(`Выход звука изменился. Не удалось вернуть защиту динамика: ${error.message}`));
+    notify("Выход звука изменился. Подтвердите наушники заново.");
+  }
   updateHeadphoneWarning();
   refreshMediaDevices().then(() => {
     if (state.activeTab === "streams") renderPage();

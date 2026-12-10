@@ -31,12 +31,12 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.33";
+} from "./app.js?v=0.9.34";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture, markMicrophoneCapturePolicy,
-  switchMicrophoneCapture } from "./capturePolicy.js";
+  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.34";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -2083,20 +2083,24 @@ const mobileAudioEndpoint = () => /iPad|iPhone|iPod|Android/i.test(navigator.use
 
 async function updateHeadphoneWarning() {
   const banner = $("#headphoneWarning");
-  // Before sign-in the role is unknown: technical roles must never see it.
-  const nonTechnical = !TECHNICAL_CONFERENCE_ROLES.has(state.profile?.role) && Boolean(state.profile?.role) &&
-    !["signage"].includes(state.profile.role);
-  if (!banner || !nonTechnical) { if (banner) banner.hidden = true; return; }
-  let detected = false;
-  try {
-    const devices = await navigator.mediaDevices?.enumerateDevices?.() ?? [];
-    detected = devices.some((device) => device.kind === "audiooutput" && /head(phone|set)|airpods|bluetooth|гарнитур|наушник/i.test(device.label));
-  } catch (_) {
-    // iOS Safari does not expose a dependable output-route API. Keep the
-    // explicit confirmation visible instead of pretending detection worked.
+  const modeButton = $("#audioOutputModeBtn");
+  // Before sign-in and seat assignment the output is not a hall loudspeaker.
+  const participant = state.meeting?.participants?.[state.participantId];
+  const nonTechnical = state.meeting?.status === "active" &&
+    !TECHNICAL_CONFERENCE_ROLES.has(state.profile?.role) && Boolean(state.profile?.role) &&
+    !["signage"].includes(state.profile.role) && !state.profile.remote &&
+    participant?.remote !== true && participant?.uc !== true &&
+    participant?.locationKind !== "outside-room" && Boolean(participant?.roomStationId);
+  if (!banner || !nonTechnical) {
+    if (banner) banner.hidden = true;
+    if (modeButton) modeButton.hidden = true;
+    return;
   }
-  state.headphonesReady ||= detected;
-  banner.hidden = state.headphonesReady;
+  banner.hidden = state.headphoneChoice !== null;
+  if (modeButton) {
+    modeButton.hidden = state.headphoneChoice === null;
+    modeButton.textContent = state.headphoneChoice === "headphones" ? "Наушники" : "Динамик";
+  }
 }
 
 async function attachAudioMixInput(streamId, media) {
@@ -2133,6 +2137,23 @@ function detachAudioMixInput(streamId) {
 
 async function syncConferenceAudio() {
   if (!state.meeting) return;
+  await updateHeadphoneWarning();
+  const participant = state.meeting.participants?.[state.participantId];
+  if (state.meeting.status === "active" && participant?.roomStationId &&
+      participant.remote !== true && participant.uc !== true &&
+      participant.locationKind !== "outside-room" && !state.profile.remote) {
+    try {
+      await state.postAudioOutputMode(state.headphoneChoice === "headphones" ? "headphones" : "speaker");
+    } catch (error) {
+      await closeServerAudioSubscriber();
+      if (state.headphoneChoice !== null) {
+        state.headphoneChoice = null;
+        void updateHeadphoneWarning();
+        notify(`Сервер не подтвердил выход звука. Проверьте динамик и выберите режим снова: ${error.message}`);
+      }
+      return;
+    }
+  }
   const me = state.meeting.participants?.[state.participantId];
   if (me?.incomingAudioEnabled === false) {
     await closeServerAudioSubscriber();

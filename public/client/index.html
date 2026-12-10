@@ -11,16 +11,17 @@
     <title>VOXORDIA · Конференция</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="./styles.css?v=0.9.27-seat" />
-<link rel="stylesheet" href="./refresh.css?v=0.9.33-nav" />
+<link rel="stylesheet" href="./styles.css?v=0.9.34-seat" />
+<link rel="stylesheet" href="./refresh.css?v=0.9.34-nav" />
   <link rel="stylesheet" href="/client/legibility.css?v=0.7.0.42"><link rel="stylesheet" href="/client/controls.css?v=0.7.0.43"><script src="/client/uiLocale.js"></script></head>
   <body>
     <div id="secureWarning" class="secure-warning" hidden>
       Камера браузера требует HTTPS. Откройте клиент по защищённому адресу VOX-S.
     </div>
     <div id="headphoneWarning" class="headphone-warning" hidden>
-      <span>Наденьте наушники: так вы услышите зал без эха.</span>
+      <span>Как вы слушаете конференцию? Если снимете наушники, переключитесь обратно на динамик.</span>
       <button id="headphonesReadyBtn" type="button">Наушники подключены</button>
+      <button id="speakerReadyBtn" type="button">Динамик</button>
     </div>
 
     <main id="connectView" class="connect-view">
@@ -81,6 +82,7 @@
             <button id="cameraToggleBtn" class="icon-button camera-toggle camera-off" type="button" data-action="toggle-camera-publish" aria-label="Включить и опубликовать свою камеру" title="Включить свою камеру"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg></button>
             <button id="chatNoticeBtn" class="icon-button chat-notice" type="button" title="Открыть личный чат" aria-label="Открыть личный чат">✉<b id="chatNoticeBadge" hidden>0</b></button>
             <div class="connection-pill"><i></i><span class="participant-identity"><small id="participantRole">Участник</small><b id="participantName">Участник</b></span></div>
+            <button id="audioOutputModeBtn" class="icon-button topbar-action audio-output-mode" type="button" title="Изменить способ прослушивания" aria-label="Изменить способ прослушивания" hidden></button>
             <span id="eventConnectionStatus" class="event-connection-status" role="status" aria-live="polite" hidden>Обновления недоступны&nbsp;— переподключаемся</span>
             <button id="refreshBtn" class="icon-button topbar-action icon-label-button" type="button" title="Обновить данные конференции" aria-label="Обновить данные конференции"><svg class="btn-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="btn-label">Обновить</span></button>
             <button id="disconnectBtn" class="icon-button topbar-action topbar-exit icon-label-button" type="button" title="Выйти из конференции" aria-label="Выйти из конференции"><svg class="btn-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/></svg><span class="btn-label">Выйти</span></button>
@@ -114,6 +116,6 @@
     <script src="./vendor/hls.min.js"></script>
     <script src="./vendor/mediasoup-client.js"></script>
     <script src="./notificationLocale.js?v=0.8.45"></script>
-    <script type="module" src="./app.js?v=0.9.33"></script>
+    <script type="module" src="./app.js?v=0.9.34"></script>
   </body>
 </html>

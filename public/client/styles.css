@@ -2,6 +2,7 @@
   color-scheme: light;
   --mobile-nav-height: 62px;
   --side-rail-width: 60px;
+  --headphone-banner-height: 48px;
 }
 
 * { box-sizing: border-box; }
@@ -21,7 +22,16 @@ button { cursor: pointer; }
   text-align: center; font-size: 12px; font-weight: 600; box-shadow: 0 4px 18px rgb(0 0 0 / 18%);
 }
 .headphone-warning button { min-height: 40px; border: 0; border-radius: 8px; padding: 0 14px; background: #111; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; }
-@media (pointer: coarse) { .headphone-warning { --headphone-banner-height: 52px; } .headphone-warning button { min-height: 44px; } }
+.headphone-warning #speakerReadyBtn { background: transparent; color: #111; border: 1px solid #a39d95; }
+.audio-output-mode { min-width: 96px; padding-inline: 10px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+@media (pointer: coarse) { :root { --headphone-banner-height: 52px; } .headphone-warning button { min-height: 44px; } }
+@media (max-width: 700px) {
+  :root { --headphone-banner-height: 100px; }
+  .headphone-warning { flex-wrap: wrap; gap: 6px 8px; }
+  .headphone-warning span { flex-basis: 100%; }
+  .audio-output-mode { min-width: 40px; }
+}
+@media (max-width: 360px) { :root { --headphone-banner-height: 170px; } }
 .headphone-warning:not([hidden]) ~ .app-shell .topbar { top: var(--headphone-banner-height, 48px); }
 .headphone-warning:not([hidden]) ~ .app-shell { padding-top: var(--headphone-banner-height, 48px); }
 
