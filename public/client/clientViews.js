@@ -1,5 +1,6 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
 import { circularPaint } from "./circularLevel.js";
+import { mixPercentToFader, volumeToFader, gainDbLabel } from "./audioFader.js";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
   roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.15-list";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
@@ -46,7 +47,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.38";
+} from "./app.js?v=0.9.39";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -509,7 +510,7 @@ function translationHtml() {
       <div class="translation-route"><div><small>Слушаю</small><strong>${escapeHtml(inputName)}</strong><span>${escapeHtml(languageName(forward ? assignment.sourceLanguageCode : assignment.targetLanguageCode))}</span></div><div><small>Перевожу на</small><strong>${escapeHtml(outputName)}</strong><span>${escapeHtml(languageName(forward ? assignment.targetLanguageCode : assignment.sourceLanguageCode))}</span></div></div>
       <p class="translation-recording-state">${escapeHtml(translationRecording)} · ${assignment.priority === "backup" ? "резервный переводчик" : "основной переводчик"}</p>
       <div class="translation-microphone-status" role="status"><span>${microphoneReady ? "Микрофон устройства подключён" : "Микрофон устройства не подключён"}</span>${microphoneReady ? "" : `<button class="button button-secondary" data-action="translate-enable-microphone">Подключить микрофон</button>`}</div>
-      <label class="translation-volume translation-monitor-volume">Громкость входящего звука <input type="range" min="0" max="100" value="${Math.round(state.translationVolume * 100)}" data-translation-volume><output>${Math.round(state.translationVolume * 100)}%</output></label>
+      <label class="translation-volume translation-monitor-volume">Громкость входящего звука <input type="range" min="0" max="1000" step="1" value="${volumeToFader(state.translationVolume)}" data-translation-volume aria-valuetext="${gainDbLabel(state.translationVolume)}"><output>${gainDbLabel(state.translationVolume)}</output></label>
       ${assignment.direction === "both" ? `<div class="translation-direction" role="group" aria-label="Направление перевода"><button class="button ${forward ? "button-primary" : "button-secondary"}" data-action="translate-direction" data-direction="forward" aria-pressed="${forward}" ${assignment.status === "on-air" ? "disabled" : ""}>${escapeHtml(languageName(assignment.sourceLanguageCode))} → ${escapeHtml(languageName(assignment.targetLanguageCode))}</button><button class="button ${!forward ? "button-primary" : "button-secondary"}" data-action="translate-direction" data-direction="reverse" aria-pressed="${!forward}" ${assignment.status === "on-air" ? "disabled" : ""}>${escapeHtml(languageName(assignment.targetLanguageCode))} → ${escapeHtml(languageName(assignment.sourceLanguageCode))}</button></div><small>Направление меняется только после выхода из эфира.</small>` : ""}
       <div class="translation-console"><button class="button ${assignment.status === "on-air" ? "button-danger" : "button-primary"}" data-action="translate-state" data-on-air="${assignment.status !== "on-air"}" aria-pressed="${assignment.status === "on-air"}">${assignment.status === "on-air" ? "Завершить перевод" : "Выйти в эфир"}</button><button class="button ${assignment.cough ? "button-danger" : "button-secondary"}" data-action="translate-cough" data-cough="${!assignment.cough}" aria-pressed="${assignment.cough}">${assignment.cough ? "Включить микрофон" : "Заглушить микрофон"}</button>${state.translateStatus?.capabilities?.includes("talkback") && state.translateStatus?.settings?.talkbackEnabled ? `<button class="button ${assignment.talkback ? "button-primary" : "button-secondary"}" data-action="translate-talkback" data-talkback="${!assignment.talkback}" aria-pressed="${assignment.talkback}">Служебная связь</button>` : ""}</div>
       ${translationMonitorHtml(forward ? assignment.sourceChannelId : assignment.channelId, inputName)}</article>`
@@ -543,7 +544,7 @@ function translationListenHtml(extraClass = "") {
   const selectedChannel = channels.find((item) => item.id === selected);
   const languageButtons = [{ id: "floor", name: "Оригинал" }, ...channels].map((item) =>
     `<button class="button ${selected === item.id ? "button-primary" : "button-secondary"} translation-channel-choice" data-action="translate-select" data-channel-id="${escapeHtml(item.id)}" aria-pressed="${selected === item.id}" title="${escapeHtml(item.name)}"><span>${escapeHtml(item.name)}</span><span class="translation-channel-status" data-translation-signal="${item.id === "floor" ? "program" : `language:${escapeHtml(item.id)}`}" data-signal-state="unknown"><span data-translation-status>Нет данных</span></span></button>`).join("");
-  return `<article class="panel panel-pad translation-listen ${extraClass}"><h4 class="panel-title">Язык прослушивания</h4>${translationMonitorHtml(selectedChannel?.id ?? "floor", selectedChannel?.name ?? "Оригинал")}<p class="translation-listen-note">Если переводчик не в эфире, звучит оригинал</p><div class="translation-channel-choices" role="group" aria-label="Язык прослушивания">${languageButtons}</div><label class="translation-volume">Громкость канала <input type="range" min="0" max="100" value="${Math.round(state.translationVolume * 100)}" data-translation-volume><output>${Math.round(state.translationVolume * 100)}%</output></label></article>`;
+  return `<article class="panel panel-pad translation-listen ${extraClass}"><h4 class="panel-title">Язык прослушивания</h4>${translationMonitorHtml(selectedChannel?.id ?? "floor", selectedChannel?.name ?? "Оригинал")}<p class="translation-listen-note">Если переводчик не в эфире, звучит оригинал</p><div class="translation-channel-choices" role="group" aria-label="Язык прослушивания">${languageButtons}</div><label class="translation-volume">Громкость канала <input type="range" min="0" max="1000" step="1" value="${volumeToFader(state.translationVolume)}" data-translation-volume aria-valuetext="${gainDbLabel(state.translationVolume)}"><output>${gainDbLabel(state.translationVolume)}</output></label></article>`;
 }
 
 function translationMonitorHtml(channelId, channelName) {
@@ -1642,7 +1643,7 @@ function participantsAndSourcesHtml() {
     const meterId = stream?.id ?? participant.id;
     const gain = state.meeting.audioSettings?.participantGains?.[participant.id] ?? 100;
     const gainControl = eligible && showAudioControls
-      ? `<label class="participant-gain"><input type="range" min="0" max="200" step="1" value="${gain}" data-mix-gain="${escapeHtml(participant.id)}"><output>${gain}%</output></label>` : "—";
+      ? `<label class="participant-gain"><input type="range" min="0" max="1000" step="1" value="${mixPercentToFader(gain)}" data-mix-gain="${escapeHtml(participant.id)}" aria-valuetext="${gainDbLabel(gain / 100)}"><output>${gainDbLabel(gain / 100)}</output></label>` : "—";
     return { speaking, audioState, stateClass, meterId, gainControl };
   };
   const sourceTypeLabel = (type) => ({ client_camera: "Камера участника", content_source: "Демонстрация экрана",
@@ -1664,7 +1665,7 @@ function participantsAndSourcesHtml() {
       audioState = audioOnline ? (!sourceMuted && gain > 0 ? "Аудио включено" : "Звук заглушён") : "Аудио выключено";
       stateClass = audioOnline ? (!sourceMuted && gain > 0 ? "on" : "mute") : "off";
       gainControl = audioCapable && showAudioControls
-        ? `<label class="participant-gain"><input type="range" min="0" max="200" step="1" value="${gain}" data-source-gain="${escapeHtml(stream.id)}"><output>${gain}%</output></label>` : "—";
+        ? `<label class="participant-gain"><input type="range" min="0" max="1000" step="1" value="${mixPercentToFader(gain)}" data-source-gain="${escapeHtml(stream.id)}" aria-valuetext="${gainDbLabel(gain / 100)}"><output>${gainDbLabel(gain / 100)}</output></label>` : "—";
     }
     const owner = participant
       ? `<strong>${escapeHtml(participant.displayName)}</strong><br><small>${escapeHtml(labels[participant.role] ?? participant.role)}</small>`
@@ -1701,7 +1702,7 @@ function participantsAndSourcesHtml() {
   const participantGroup = participantRows.length ? `<tr class="source-group-row"><td colspan="${columnCount}">Участники</td></tr>${participantRows.join("")}` : "";
   const systemGroup = systemStreamRows.length ? `<tr class="source-group-row"><td colspan="${columnCount}">Камеры и внешние источники</td></tr>${systemStreamRows.join("")}` : "";
   const rows = participantGroup + systemGroup || `<tr><td colspan="${columnCount}" class="empty">Участники и источники пока не зарегистрированы.</td></tr>`;
-  const masterRow = showAudioControls ? `<tr class="mix-master"><td><span class="master-waveform">${actionIcon("waveform")}</span></td><td><strong>Общий уровень зала</strong></td><td>Звук трансляции</td><td>${streamStatusHtml("active")}</td><td><meter class="audio-meter" min="-60" max="0" low="-36" high="-12" optimum="-18" value="-60" data-audio-meter="__mix_master__"></meter></td><td><label class="participant-gain"><input type="range" min="0" max="200" step="1" value="${state.meeting.audioSettings?.masterGain ?? 100}" data-mix-master><output>${state.meeting.audioSettings?.masterGain ?? 100}%</output></label></td><td></td></tr>` : "";
+  const masterRow = showAudioControls ? `<tr class="mix-master"><td><span class="master-waveform">${actionIcon("waveform")}</span></td><td><strong>Общий уровень зала</strong></td><td>Звук трансляции</td><td>${streamStatusHtml("active")}</td><td><meter class="audio-meter" min="-60" max="0" low="-36" high="-12" optimum="-18" value="-60" data-audio-meter="__mix_master__"></meter></td><td><label class="participant-gain"><input type="range" min="0" max="1000" step="1" value="${mixPercentToFader(state.meeting.audioSettings?.masterGain ?? 100)}" data-mix-master aria-valuetext="${gainDbLabel((state.meeting.audioSettings?.masterGain ?? 100) / 100)}"><output>${gainDbLabel((state.meeting.audioSettings?.masterGain ?? 100) / 100)}</output></label></td><td></td></tr>` : "";
   return `<article class="panel panel-pad participant-media-console"><div class="participant-console-head"><div><h4 class="panel-title">Участники и источники</h4><p>${mayViewPersonalCameras ? "Доступны персональные камеры и внешние источники" : "Чужие персональные камеры скрыты; своя доступна"}</p></div></div><div class="source-wall-wrap"><table class="source-wall-table"><thead><tr><th>Превью</th><th>Участник / источник</th><th>Источник</th><th>Сеть</th><th>Микрофон / аудио</th>${showAudioControls ? "<th>Уровень</th>" : ""}<th>Действия</th></tr></thead><tbody>${rows}${masterRow}</tbody></table></div></article>`;
 }
 

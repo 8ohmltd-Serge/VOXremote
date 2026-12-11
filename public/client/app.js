@@ -1,4 +1,5 @@
 import { encodeIdentityHeader } from "./identityEncoding.js";
+import { faderToMixPercent, faderToVolume, gainDbLabel } from "./audioFader.js";
 import { observeBottomControls } from "./dockLayout.js";
 import { serviceRequestCategoryLabel, serviceRequestStatusLabel,
   serviceRequestCategoryOptions, serviceRequestProgress } from "./serviceRequestLocale.js";
@@ -13,7 +14,7 @@ import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expand
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.38";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.39";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -58,7 +59,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.38"), import("./clientOperations.js?v=0.9.38"), import("./roomControlEvents.js?v=0.9.38")
+    import("./clientViews.js?v=0.9.39"), import("./clientOperations.js?v=0.9.39"), import("./roomControlEvents.js?v=0.9.39")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -2368,21 +2369,21 @@ $("#pageContent").addEventListener("change", (event) => {
   }
   if (event.target.matches("input[data-mix-gain]")) {
     const participantId = event.target.dataset.mixGain;
-    const value = Number(event.target.value);
+    const value = faderToMixPercent(event.target.value);
     runAction(async () => {
       state.meeting = await state.api.patch(`/meetings/${state.profile.meetingId}/audio-settings`,
         { participantGain: { participantId, value } });
     }, "Уровень микрофона обновлён");
   }
   if (event.target.matches("input[data-mix-master]")) {
-    const masterGain = Number(event.target.value);
+    const masterGain = faderToMixPercent(event.target.value);
     runAction(async () => {
       state.meeting = await state.api.patch(`/meetings/${state.profile.meetingId}/audio-settings`, { masterGain });
     }, "Общий уровень звука зала обновлён");
   }
   if (event.target.matches("input[data-source-gain]")) {
     const streamId = event.target.dataset.sourceGain;
-    const value = Number(event.target.value);
+    const value = faderToMixPercent(event.target.value);
     runAction(async () => {
       state.meeting = await state.api.patch(`/meetings/${state.profile.meetingId}/audio-settings`,
         { sourceGain: { streamId, value } });
@@ -2397,7 +2398,7 @@ $("#pageContent").addEventListener("change", (event) => {
     }), "Устройство переключено");
   }
   if (event.target.matches("input[data-translation-volume]")) {
-    state.translationVolume = Math.max(0, Math.min(1, Number(event.target.value) / 100));
+    state.translationVolume = faderToVolume(event.target.value);
     localStorage.setItem(TRANSLATION_VOLUME_KEY, String(state.translationVolume));
     if (state.serverAudioElement) state.serverAudioElement.volume = state.translationVolume;
   }
@@ -2417,18 +2418,26 @@ $("#pageContent").addEventListener("input", (event) => {
   }
   if (event.target.matches("input[data-mix-gain], input[data-mix-master]")) {
     const output = event.target.closest(".mix-fader, .participant-gain")?.querySelector("output");
-    if (output) output.textContent = `${event.target.value}%`;
+    const label = gainDbLabel(faderToMixPercent(event.target.value) / 100);
+    if (output) output.textContent = label;
+    event.target.setAttribute("aria-valuetext", label);
   }
   if (event.target.matches("input[data-source-gain]")) {
     const output = event.target.closest(".participant-gain")?.querySelector("output");
-    if (output) output.textContent = `${event.target.value}%`;
+    const label = gainDbLabel(faderToMixPercent(event.target.value) / 100);
+    if (output) output.textContent = label;
+    event.target.setAttribute("aria-valuetext", label);
   }
   if (event.target.id === "chatMessage" && event.target.dataset.sessionId) {
     state.chatDrafts.set(event.target.dataset.sessionId, event.target.value);
   }
   if (event.target.matches("input[data-translation-volume]")) {
     const output = event.target.closest(".translation-volume")?.querySelector("output");
-    if (output) output.textContent = `${event.target.value}%`;
+    state.translationVolume = faderToVolume(event.target.value);
+    if (state.serverAudioElement) state.serverAudioElement.volume = state.translationVolume;
+    const label = gainDbLabel(state.translationVolume);
+    if (output) output.textContent = label;
+    event.target.setAttribute("aria-valuetext", label);
   }
 });
 
