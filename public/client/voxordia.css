@@ -26,6 +26,8 @@ body.voxordia-surface a:hover{color:var(--vx-red)}
 /* Room tools («Звук», «Схема сигналов», «План зала», «Управление залом», «Сторонние пульты») share one header:
    64 px, the logo with the task tag, and the way back as a regular 40 px secondary button. */
 body.voxordia-surface .vx-tool-header{min-height:64px}
+body.voxordia-surface .vx-tool-header>.vx-back,
+body.voxordia-surface .vx-tool-header>nav:has(.vx-back){margin-left:auto}
 body.voxordia-surface a.vx-back{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:40px;min-height:40px;padding:0 14px;border:1px solid var(--vx-line);border-radius:8px;background:var(--vx-secondary);color:var(--vx-ink)!important;font-size:14px;font-weight:650;line-height:1.2;text-decoration:none;white-space:nowrap}
 body.voxordia-surface a.vx-back span{color:inherit;font-size:inherit;font-weight:inherit}
 body.voxordia-surface a.vx-back:hover{background:var(--vx-secondary-hover);color:var(--vx-ink)!important}
