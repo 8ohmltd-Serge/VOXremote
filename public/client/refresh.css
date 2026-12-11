@@ -689,6 +689,7 @@ body.has-modal .headphone-warning { z-index: 1; }
 @media (pointer:coarse){.dialog-icon-close{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}.document-viewer-controls .dialog-icon-close{flex-basis:44px}}
 /* Camera routing button is a compact 32/13 row action (§8); styles.css keeps the 38 px source rule pinned by tests/v085-interface-pgm.test.js. */
 #appView .route-button{min-height:32px;height:32px;padding:0 12px;line-height:1.2}
+.stream-card .card-actions button{height:40px;min-height:40px;box-sizing:border-box}
 
 /* ---------- Phone, remote participant (≤760 px): readable top bar, tile captions, compact bottom dock ---------- */
 @media (max-width: 760px) {

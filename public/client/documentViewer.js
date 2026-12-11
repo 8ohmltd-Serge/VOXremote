@@ -429,6 +429,7 @@ async function renderPage(viewer) {
   let width = availableWidth * scale, height = width * 1.414;
   if (viewer.pdf) {
     const page = await viewer.pdf.getPage(viewer.page);
+    if (token !== viewer.renderToken || current !== viewer) return;
     const raw = page.getViewport({ scale: 1 });
     width = availableWidth * scale;
     height = width * raw.height / raw.width;
@@ -442,6 +443,12 @@ async function renderPage(viewer) {
     const task = page.render({ canvasContext: canvas.getContext("2d"), viewport });
     viewer.pageRender = task;
     try { await task.promise; }
+    catch (error) {
+      // Resizing, zooming or changing pages intentionally cancels the prior
+      // PDF.js task. The replacement render owns the canvas and its errors.
+      if (error?.name !== "RenderingCancelledException") throw error;
+      return;
+    }
     finally { if (viewer.pageRender === task) viewer.pageRender = null; }
   } else if (viewer.image) {
     width = availableWidth * scale;
@@ -1369,7 +1376,11 @@ export async function openDocumentViewer({ api, document: item, presentation = n
     if (action === "prev" || action === "next") {
       pauseFollowing(viewer);
       viewer.page = clamp(viewer.page + (action === "next" ? 1 : -1), 1, viewer.pageCount);
-      await renderPage(viewer); scheduleViewport(viewer);
+      await renderPage(viewer);
+      // A new page starts at its top. Keeping the previous page's scroll
+      // position can open a long document halfway through its next page.
+      viewer.stage.scrollTop = viewer.paper.offsetTop;
+      scheduleViewport(viewer);
     }
     if (action === "minus" || action === "plus") {
       await setZoom(viewer, viewer.zoom + (action === "plus" ? .25 : -.25));

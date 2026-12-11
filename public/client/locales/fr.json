@@ -8795,5 +8795,22 @@
  "Zoom ограничил частоту запросов. Повторите позже": "Zoom a limité la fréquence des requêtes. Réessayez plus tard",
  "Zoom оставил VOX-S в зале ожидания. Организатор должен разрешить вход": "Zoom a laissé VOX-S dans la salle d'attente. L'organisateur doit autoriser l'entrée",
  "Zoom отказал в доступе (HTTP {0}). Проверьте учётную запись и права приложения": "Zoom a refusé l'accès (HTTP {0}). Vérifiez le compte et les droits de l'application",
- "Zoom подключён.": "Zoom est connecté."
+ "Zoom подключён.": "Zoom est connecté.",
+ "Выберите конференцию из очереди": "Sélectionnez une conférence dans la file d’attente",
+ "Конференция уже обработана или отсутствует в очереди. Обновите состояние": "Cette conférence a déjà été traitée ou ne figure plus dans la file d’attente. Actualisez l’état",
+ "Сейчас распознаётся конференция «{0}» · {1}{2}": "Transcription de la conférence « {0} » · {1}{2}",
+ "· переключение на приоритетную": " · passage à la conférence prioritaire",
+ "Распознавание ожидает свободного сервера": "La transcription attend que le serveur soit disponible",
+ "Конференций в очереди нет": "Aucune conférence dans la file d’attente",
+ "Без приоритета · обычная очередь": "Aucune priorité · file d’attente normale",
+ "{0} · {1} · {2} · {3} в очереди": "{0} · {1} · {2} · {3} en attente",
+ "в работе": "en cours",
+ "ожидает": "en attente",
+ "Время готовой конференции изменилось. Повторно отправить участникам приглашения с новым временем? Действующие QR-коды и коды удалённого входа сохранятся.": "L’heure de cette conférence prête a changé. Envoyer des invitations mises à jour aux participants ? Les QR codes et les codes d’accès à distance existants resteront valides.",
+ "Да, оповестить": "Oui, informer",
+ "Сохранить без оповещения": "Enregistrer sans informer",
+ "Приоритетно выводить камеру докладчика в PGM": "Donner la priorité à la caméra de l’intervenant dans le PGM",
+ "Приоритетная конференция": "Conférence prioritaire",
+ "Применить приоритет": "Appliquer la priorité",
+ "Пока выбранная конференция не обработана, остальные ждут. Приоритет снимается автоматически после её завершения.": "Les autres conférences attendront que la conférence sélectionnée soit traitée. La priorité sera ensuite supprimée automatiquement."
 }

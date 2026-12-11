@@ -13,7 +13,7 @@ import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expand
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.37";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.38";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -46,6 +46,7 @@ let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, rende
   installPwa, toggleFullscreen, httpForm, voteElectorateCandidates, voteCreationForm, formatAgendaTime, agendaTimeline, agendaStatusHtml, openAgendaDialog, confirmDialog, editLiveRoster, moveLiveReport, offerRoomStation;
 let featureModulesPromise = null;
 let roomControlEvents = null;
+let roomControlRetryAt = 0;
 let pushRoomControlState = null;
 let pushRoomControlPage = null;
 let closeRoomControlPopup = () => {};
@@ -57,7 +58,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.37"), import("./clientOperations.js?v=0.9.37"), import("./roomControlEvents.js?v=0.9.37")
+    import("./clientViews.js?v=0.9.38"), import("./clientOperations.js?v=0.9.38"), import("./roomControlEvents.js?v=0.9.38")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -1991,8 +1992,23 @@ async function refreshAll(silent = false) {
     state.serviceAssignees = serviceAccess && serviceTab
       ? await keep(state.api.get("/service/assignees"), []) : [];
     state.roomControlPanelId = meetingControlPanelId(meetingId);
-    state.roomControl = state.capabilities.has("control.room.operate")
-      ? await keep(state.api.get(`/control-core/meetings/${meetingId}?panelId=${encodeURIComponent(state.roomControlPanelId)}`), null) : null;
+    const controlLicense = state.productLicense;
+    const controlEntitlement = controlLicense?.entitlements?.controlCore;
+    const controlLicensed = !controlLicense ||
+      controlLicense.state !== "valid" && controlLicense.enforcement !== "enforce" ||
+      !controlLicense.simulationDisabled?.includes("controlCore") &&
+      (controlEntitlement === true || Boolean(controlEntitlement && controlEntitlement.enabled !== false));
+    state.roomControl = null;
+    if (state.capabilities.has("control.room.operate") && controlLicensed && Date.now() >= roomControlRetryAt) {
+      try {
+        state.roomControl = await state.api.get(`/control-core/meetings/${meetingId}?panelId=${encodeURIComponent(state.roomControlPanelId)}`);
+        roomControlRetryAt = 0;
+      } catch (error) {
+        // A stale capability or changed licence can deny this optional panel.
+        // Do not hammer the server on every conference refresh after a 403.
+        if (error.status === 403) roomControlRetryAt = Date.now() + 60_000;
+      }
+    }
     if (state.roomControl) {
       const key = `vox-control-page:${meetingId}:${state.roomControl.roomId}:${state.roomControl.version}`;
       const stored = sessionStorage.getItem(key);

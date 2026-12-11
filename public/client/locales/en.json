@@ -8795,5 +8795,22 @@
  "Zoom ограничил частоту запросов. Повторите позже": "Zoom limited the request rate. Try again later",
  "Zoom оставил VOX-S в зале ожидания. Организатор должен разрешить вход": "Zoom left VOX-S in the waiting room. The organiser must allow entry",
  "Zoom отказал в доступе (HTTP {0}). Проверьте учётную запись и права приложения": "Zoom denied access (HTTP {0}). Check the account and the application's rights",
- "Zoom подключён.": "Zoom is connected."
+ "Zoom подключён.": "Zoom is connected.",
+ "Выберите конференцию из очереди": "Select a conference from the queue",
+ "Конференция уже обработана или отсутствует в очереди. Обновите состояние": "This conference has already been processed or is no longer queued. Refresh the status",
+ "Сейчас распознаётся конференция «{0}» · {1}{2}": "Transcribing conference “{0}” · {1}{2}",
+ "· переключение на приоритетную": " · switching to the priority conference",
+ "Распознавание ожидает свободного сервера": "Transcription is waiting for the server to become available",
+ "Конференций в очереди нет": "No conferences are queued",
+ "Без приоритета · обычная очередь": "No priority · normal queue",
+ "{0} · {1} · {2} · {3} в очереди": "{0} · {1} · {2} · {3} queued",
+ "в работе": "in progress",
+ "ожидает": "waiting",
+ "Время готовой конференции изменилось. Повторно отправить участникам приглашения с новым временем? Действующие QR-коды и коды удалённого входа сохранятся.": "The time of this ready conference has changed. Send participants updated invitations? Existing sign-in QR codes and remote access codes will remain valid.",
+ "Да, оповестить": "Yes, notify participants",
+ "Сохранить без оповещения": "Save without notifying",
+ "Приоритетно выводить камеру докладчика в PGM": "Prioritize the presenter's camera in PGM",
+ "Приоритетная конференция": "Priority conference",
+ "Применить приоритет": "Apply priority",
+ "Пока выбранная конференция не обработана, остальные ждут. Приоритет снимается автоматически после её завершения.": "Other conferences will wait until the selected conference is processed. Priority clears automatically when it finishes."
 }

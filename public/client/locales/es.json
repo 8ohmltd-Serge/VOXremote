@@ -8795,5 +8795,22 @@
  "Zoom ограничил частоту запросов. Повторите позже": "Zoom limitó la frecuencia de solicitudes. Inténtelo más tarde",
  "Zoom оставил VOX-S в зале ожидания. Организатор должен разрешить вход": "Zoom dejó a VOX-S en la sala de espera. El organizador debe permitir la entrada",
  "Zoom отказал в доступе (HTTP {0}). Проверьте учётную запись и права приложения": "Zoom denegó el acceso (HTTP {0}). Compruebe la cuenta y los derechos de la aplicación",
- "Zoom подключён.": "Zoom está conectado."
+ "Zoom подключён.": "Zoom está conectado.",
+ "Выберите конференцию из очереди": "Seleccione una conferencia de la cola",
+ "Конференция уже обработана или отсутствует в очереди. Обновите состояние": "Esta conferencia ya se procesó o ya no está en la cola. Actualice el estado",
+ "Сейчас распознаётся конференция «{0}» · {1}{2}": "Transcribiendo la conferencia «{0}» · {1}{2}",
+ "· переключение на приоритетную": " · cambiando a la conferencia prioritaria",
+ "Распознавание ожидает свободного сервера": "La transcripción espera a que el servidor esté disponible",
+ "Конференций в очереди нет": "No hay conferencias en la cola",
+ "Без приоритета · обычная очередь": "Sin prioridad · cola normal",
+ "{0} · {1} · {2} · {3} в очереди": "{0} · {1} · {2} · {3} en cola",
+ "в работе": "en curso",
+ "ожидает": "en espera",
+ "Время готовой конференции изменилось. Повторно отправить участникам приглашения с новым временем? Действующие QR-коды и коды удалённого входа сохранятся.": "Ha cambiado la hora de esta conferencia preparada. ¿Enviar invitaciones actualizadas a los participantes? Los códigos QR y los códigos de acceso remoto existentes seguirán siendo válidos.",
+ "Да, оповестить": "Sí, avisar",
+ "Сохранить без оповещения": "Guardar sin avisar",
+ "Приоритетно выводить камеру докладчика в PGM": "Priorizar la cámara del ponente en PGM",
+ "Приоритетная конференция": "Conferencia prioritaria",
+ "Применить приоритет": "Aplicar prioridad",
+ "Пока выбранная конференция не обработана, остальные ждут. Приоритет снимается автоматически после её завершения.": "Las demás conferencias esperarán hasta que se procese la seleccionada. La prioridad se quitará automáticamente al terminar."
 }

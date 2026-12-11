@@ -8795,5 +8795,22 @@
  "Zoom ограничил частоту запросов. Повторите позже": "Zoom ha limitato la frequenza delle richieste. Riprova più tardi",
  "Zoom оставил VOX-S в зале ожидания. Организатор должен разрешить вход": "Zoom ha lasciato VOX-S nella sala d'attesa. L'organizzatore deve consentire l'ingresso",
  "Zoom отказал в доступе (HTTP {0}). Проверьте учётную запись и права приложения": "Zoom ha negato l'accesso (HTTP {0}). Controlla l'account e i diritti dell'applicazione",
- "Zoom подключён.": "Zoom è collegato."
+ "Zoom подключён.": "Zoom è collegato.",
+ "Выберите конференцию из очереди": "Seleziona una conferenza dalla coda",
+ "Конференция уже обработана или отсутствует в очереди. Обновите состояние": "La conferenza è già stata elaborata o non è più in coda. Aggiorna lo stato",
+ "Сейчас распознаётся конференция «{0}» · {1}{2}": "Trascrizione della conferenza «{0}» · {1}{2}",
+ "· переключение на приоритетную": " · passaggio alla conferenza prioritaria",
+ "Распознавание ожидает свободного сервера": "La trascrizione attende che il server sia disponibile",
+ "Конференций в очереди нет": "Nessuna conferenza in coda",
+ "Без приоритета · обычная очередь": "Nessuna priorità · coda normale",
+ "{0} · {1} · {2} · {3} в очереди": "{0} · {1} · {2} · {3} in coda",
+ "в работе": "in corso",
+ "ожидает": "in attesa",
+ "Время готовой конференции изменилось. Повторно отправить участникам приглашения с новым временем? Действующие QR-коды и коды удалённого входа сохранятся.": "L'orario di questa conferenza pronta è cambiato. Inviare ai partecipanti gli inviti aggiornati? I codici QR e i codici di accesso remoto esistenti resteranno validi.",
+ "Да, оповестить": "Sì, avvisa",
+ "Сохранить без оповещения": "Salva senza avvisare",
+ "Приоритетно выводить камеру докладчика в PGM": "Dai priorità alla videocamera del relatore nel PGM",
+ "Приоритетная конференция": "Conferenza prioritaria",
+ "Применить приоритет": "Applica priorità",
+ "Пока выбранная конференция не обработана, остальные ждут. Приоритет снимается автоматически после её завершения.": "Le altre conferenze attenderanno finché quella selezionata non sarà elaborata. La priorità verrà rimossa automaticamente al termine."
 }

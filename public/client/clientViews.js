@@ -46,7 +46,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.37";
+} from "./app.js?v=0.9.38";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -845,6 +845,7 @@ function pgmModeHtml() {
       <label class="inline-number">Несколько выступающих <select id="pgmMultiMode">${option("overview", "Камера зала, общий вид", chosen.multiMode)}${option("last", "Камера зала, наведение на последний микрофон", chosen.multiMode)}${option("grid", "Мозаика из собственных камер выступающих", chosen.multiMode)}${option("loudest", "Собственная камера самого громкого", chosen.multiMode)}</select></label>
       <label class="inline-number">Задержка переключения самого громкого, мс <input id="pgmLoudestDelay" type="number" min="100" max="5000" step="100" value="${chosen.loudestSwitchDelayMs ?? 700}"></label>
       <label class="inline-check"><input id="pgmFaceFraming" type="checkbox" ${chosen.faceFraming ? "checked" : ""}> Кадрировать камеры участников по лицу</label>
+      <label class="inline-check"><input id="pgmPreferPresenterCamera" type="checkbox" ${chosen.preferPresenterCamera ? "checked" : ""}> Приоритетно выводить камеру докладчика в PGM</label>
       <button class="button button-secondary" data-action="save-pgm-mode">Применить</button>
       ${pgm.override ? `<button class="button button-quiet" data-action="reset-pgm-mode">Вернуть режим администратора</button>` : ""}
     </div><div class="slate-library"><div class="status-row"><div class="slate-library-copy"><b>Библиотека заставок</b><small>PNG/JPEG · 16:9 · фон заставки и часов</small></div><label class="button button-quiet slate-upload">＋ Загрузить<input id="operatorSlateUpload" type="file" accept="image/png,image/jpeg" hidden></label></div><div class="slate-grid">${slates || `<div class="empty">Заставки ещё не загружены.</div>`}</div></div></article>`;
