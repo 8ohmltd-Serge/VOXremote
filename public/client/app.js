@@ -14,7 +14,7 @@ import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expand
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.39";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.40";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -59,7 +59,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.39"), import("./clientOperations.js?v=0.9.39"), import("./roomControlEvents.js?v=0.9.39")
+    import("./clientViews.js?v=0.9.40"), import("./clientOperations.js?v=0.9.40"), import("./roomControlEvents.js?v=0.9.40")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -2283,7 +2283,7 @@ async function exitClosedConference() {
 $("#refreshBtn").addEventListener("click", () => refreshAll());
 // Leaving drops the participant from the meeting; ask first so a stray tap does not.
 $("#disconnectBtn").addEventListener("click", async () => {
-  if (await confirmDialog("Выйти из конференции? Чтобы вернуться, нужно будет войти заново.", "Выйти", "Остаться")) disconnect();
+  if (await confirmDialog("Выйти из конференции? Чтобы вернуться, нужно будет войти заново.", "Выйти", "Остаться", false)) disconnect();
 });
 $("#secretaryLayoutBtn")?.addEventListener("click", (event) => {
   if (event.currentTarget.dataset.action !== "secretary-layout-edit") return;
@@ -2861,10 +2861,13 @@ $("#mediaAccessBtn")?.addEventListener("click", async (event) => {
   }
 });
 
-$("#microphoneDock").addEventListener("click", (event) => {
+$("#microphoneDock").addEventListener("click", async (event) => {
   if (handlePresentationControlAction(event.target.closest("[data-action]"))) return;
   if (event.target.closest('[data-action="secretary-toggle-recording"]')) {
     const toggle = event.target.closest('[data-action="secretary-toggle-recording"]');
+    // Stopping the official recording is not undoable: ask first (starting it is not).
+    if (state.recordingStatus?.enabled &&
+        !await confirmDialog("Остановить запись конференции?", "Остановить", "Продолжить запись")) return;
     state.actionTrigger = toggle;
     try {
       runAction(() => state.api.put(`/meetings/${state.profile.meetingId}/recording`,

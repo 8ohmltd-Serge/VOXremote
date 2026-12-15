@@ -188,14 +188,76 @@
     }
   };
 
+  // German, Spanish, French and Italian: the strings that live only in this file (the key catalogue skips it).
+  const KNOWN_SERVER_MESSAGES = ["Participant is already active on another device", "Entitlement already has an active lease", "VOX-S concurrent seat capacity is exhausted", "VOX-S remote seat capacity is exhausted", "Lease belongs to another device"];
+  const localized = {
+    de: {
+      security_lockout: "Zu viele fehlgeschlagene Anmeldeversuche. Versuchen Sie es in {seconds} s erneut.",
+      presence_inactive: "Die Sitzung in diesem Tab ist nicht mehr aktiv. Laden Sie die Seite neu, um sich erneut anzumelden.",
+      unauthorized: "Die Zugangsdaten konnten nicht bestätigt werden.",
+      internal_error: "Serverfehler. Versuchen Sie es später erneut.",
+      retry: "Die Aktion konnte nicht ausgeführt werden. Versuchen Sie es erneut.",
+      forbidden: "Sie haben für diese Aktion keine Berechtigung.",
+      again: "Sie können sich erneut anmelden.",
+      byStatus: { 400: "Der Server hat die Daten nicht akzeptiert. Prüfen Sie die Felder und versuchen Sie es erneut.",
+        422: "Der Server hat die Daten nicht akzeptiert. Prüfen Sie die Felder und versuchen Sie es erneut.",
+        404: "Nicht gefunden: bereits entfernt oder nicht verfügbar. Aktualisieren Sie die Daten.",
+        409: "Nicht ausgeführt: Der Zustand hat sich bereits geändert. Aktualisieren und erneut versuchen." },
+      known: Object.fromEntries(KNOWN_SERVER_MESSAGES.map((message, index) => [message, ["Sie sind bereits von einem anderen Gerät mit der Konferenz verbunden. Verlassen Sie sie dort oder warten Sie 2 Minuten und melden Sie sich erneut an.", "Sie sind bereits von einem anderen Gerät oder Tab verbunden. Verlassen Sie es dort oder warten Sie 2 Minuten und melden Sie sich erneut an.", "Alle lizenzierten Plätze sind belegt. Wenden Sie sich an den Konferenzoperator.", "Alle Plätze für Fernverbindungen sind belegt. Wenden Sie sich an den Konferenzoperator.", "Dieser Platz wird auf einem anderen Gerät verwendet. Verlassen Sie ihn dort oder warten Sie 2 Minuten und melden Sie sich erneut an."][index]]))
+    },
+    es: {
+      security_lockout: "Demasiados intentos de inicio de sesión fallidos. Inténtelo de nuevo en {seconds} s.",
+      presence_inactive: "La sesión de esta pestaña ya no está activa. Actualice la página para iniciar sesión de nuevo.",
+      unauthorized: "No se pudieron verificar sus credenciales.",
+      internal_error: "Error del servidor. Inténtelo de nuevo más tarde.",
+      retry: "No se pudo completar la acción. Inténtelo de nuevo.",
+      forbidden: "No tiene permiso para esta acción.",
+      again: "Ya puede intentar iniciar sesión de nuevo.",
+      byStatus: { 400: "El servidor rechazó los datos. Revise los campos e inténtelo de nuevo.",
+        422: "El servidor rechazó los datos. Revise los campos e inténtelo de nuevo.",
+        404: "No encontrado: se eliminó o no está disponible. Actualice los datos.",
+        409: "No realizado: el estado ya cambió. Actualice e inténtelo de nuevo." },
+      known: Object.fromEntries(KNOWN_SERVER_MESSAGES.map((message, index) => [message, ["Ya está conectado a la conferencia desde otro dispositivo. Salga allí o espere 2 minutos e inicie sesión de nuevo.", "Ya está conectado desde otro dispositivo o pestaña. Salga allí o espere 2 minutos e inicie sesión de nuevo.", "Todas las plazas con licencia están ocupadas. Póngase en contacto con el operador de la conferencia.", "Todas las plazas de conexión remota están ocupadas. Póngase en contacto con el operador de la conferencia.", "Este puesto está en uso en otro dispositivo. Salga allí o espere 2 minutos e inicie sesión de nuevo."][index]]))
+    },
+    fr: {
+      security_lockout: "Trop de tentatives de connexion échouées. Réessayez dans {seconds} s.",
+      presence_inactive: "La session de cet onglet n'est plus active. Actualisez la page pour vous reconnecter.",
+      unauthorized: "Impossible de vérifier vos identifiants.",
+      internal_error: "Erreur du serveur. Réessayez plus tard.",
+      retry: "Impossible d'effectuer l'action. Réessayez.",
+      forbidden: "Vous n'avez pas l'autorisation d'effectuer cette action.",
+      again: "Vous pouvez réessayer de vous connecter.",
+      byStatus: { 400: "Le serveur a refusé les données. Vérifiez les champs et réessayez.",
+        422: "Le serveur a refusé les données. Vérifiez les champs et réessayez.",
+        404: "Introuvable : supprimé ou indisponible. Actualisez les données.",
+        409: "Non effectué : l'état a déjà changé. Actualisez et réessayez." },
+      known: Object.fromEntries(KNOWN_SERVER_MESSAGES.map((message, index) => [message, ["Vous êtes déjà connecté à la conférence depuis un autre appareil. Quittez-la là-bas ou attendez 2 minutes, puis reconnectez-vous.", "Vous êtes déjà connecté depuis un autre appareil ou onglet. Quittez-le là-bas ou attendez 2 minutes, puis reconnectez-vous.", "Toutes les places sous licence sont occupées. Contactez l'opérateur de la conférence.", "Toutes les places de connexion à distance sont occupées. Contactez l'opérateur de la conférence.", "Cette place est utilisée sur un autre appareil. Quittez-la là-bas ou attendez 2 minutes, puis reconnectez-vous."][index]]))
+    },
+    it: {
+      security_lockout: "Troppi tentativi di accesso non riusciti. Riprova tra {seconds} s.",
+      presence_inactive: "La sessione in questa scheda non è più attiva. Aggiorna la pagina per accedere di nuovo.",
+      unauthorized: "Impossibile verificare le credenziali.",
+      internal_error: "Errore del server. Riprova più tardi.",
+      retry: "Impossibile completare l'azione. Riprova.",
+      forbidden: "Non hai l'autorizzazione per questa azione.",
+      again: "Puoi riprovare ad accedere.",
+      byStatus: { 400: "Il server ha rifiutato i dati. Controlla i campi e riprova.",
+        422: "Il server ha rifiutato i dati. Controlla i campi e riprova.",
+        404: "Non trovato: è stato rimosso o non è disponibile. Aggiorna i dati.",
+        409: "Non eseguito: lo stato è già cambiato. Aggiorna e riprova." },
+      known: Object.fromEntries(KNOWN_SERVER_MESSAGES.map((message, index) => [message, ["Sei già connesso alla conferenza da un altro dispositivo. Esci da lì o attendi 2 minuti e accedi di nuovo.", "Sei già connesso da un altro dispositivo o scheda. Esci da lì o attendi 2 minuti e accedi di nuovo.", "Tutti i posti con licenza sono occupati. Contatta l'operatore della conferenza.", "Tutti i posti per la connessione remota sono occupati. Contatta l'operatore della conferenza.", "Questo posto è in uso su un altro dispositivo. Esci da lì o attendi 2 minuti e accedi di nuovo."][index]]))
+    },
+  };
+
   function language(userId = null) {
     let value = null;
     try {
       value = localStorage.getItem("edge-s-interface-language") ||
         (userId && localStorage.getItem(`edge-s-interface-language:${userId}`));
     } catch { /* Storage may be blocked on an entry device. */ }
-    return String(value || root.document?.documentElement.lang || root.navigator?.language || "ru")
-      .toLowerCase().startsWith("en") ? "en" : "ru";
+    const code = String(value || root.document?.documentElement.lang || root.navigator?.language || "ru")
+      .toLowerCase().slice(0, 2);
+    return code === "en" || localized[code] ? code : "ru";
   }
 
   function localize(value, locale = language()) {
@@ -206,7 +268,7 @@
     }
     if (locale !== "en") {
       return /[A-Za-z]/u.test(message) && !/[А-Яа-яЁё]/u.test(message) && !/^(?:AES67|NDI|PGM|WebRTC|Preview|HTTP)\b/u.test(message)
-        ? "Не удалось выполнить действие. Попробуйте ещё раз." : message;
+        ? localized[locale]?.retry ?? "Не удалось выполнить действие. Попробуйте ещё раз." : message;
     }
     if (exact[message]) return exact[message];
     for (const [pattern, format] of patterns) {
@@ -244,7 +306,21 @@
     }
   };
 
+  function otherLanguageError(t, code, message, status) {
+    if (t.known[message]) return t.known[message];
+    if (status === 403 && (/^Required role/u.test(message) || /[A-Za-z]/u.test(message) && !/[А-Яа-яЁё]/u.test(message))) return t.forbidden;
+    if (code === "security_lockout") return t.security_lockout;
+    if (code === "conflict" && message === "Participant presence is no longer active") return t.presence_inactive;
+    if (code === "internal_error") return t.internal_error;
+    if (code === "unauthorized" && /^(?:Identity is required|Invalid username or password)$/u.test(message)) return t.unauthorized;
+    const technical = !message || (/[A-Za-z]/u.test(message) && !/[А-Яа-яЁё]/u.test(message));
+    if (technical) return t.byStatus[status] ?? t.retry;
+    // A readable Russian message is translated by the catalogue layer of the page.
+    return message;
+  }
+
   function error(code, message, status, locale = language()) {
+    if (localized[locale]) return otherLanguageError(localized[locale], code, message, status);
     const supportedLocale = locale === "en" ? "en" : "ru";
     if (knownServerMessages[message]) return knownServerMessages[message][supportedLocale];
     if (status === 403 && (/^Required role/u.test(message) || /[A-Za-z]/u.test(message) && !/[А-Яа-яЁё]/u.test(message))) {
@@ -287,13 +363,14 @@
 
   function countdown(element, seconds, locale = language()) {
     const supportedLocale = locale === "en" ? "en" : "ru";
+    const other = localized[locale];
     clearInterval(element._lockoutTimer);
     const deadline = Date.now() + Math.max(1, Number(seconds) || 30) * 1000;
     const update = () => {
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       element.textContent = remaining
-        ? errorMessages[supportedLocale].security_lockout.replace("{seconds}", String(remaining))
-        : supportedLocale === "en" ? "You can try signing in again." : "Можно повторить вход.";
+        ? (other ?? errorMessages[supportedLocale]).security_lockout.replace("{seconds}", String(remaining))
+        : other ? other.again : supportedLocale === "en" ? "You can try signing in again." : "Можно повторить вход.";
       if (!remaining) clearInterval(element._lockoutTimer);
     };
     update();

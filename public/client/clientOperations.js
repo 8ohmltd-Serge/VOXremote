@@ -31,12 +31,12 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.39";
+} from "./app.js?v=0.9.40";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture, markMicrophoneCapturePolicy,
-  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.39";
+  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.40";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -380,7 +380,7 @@ function openAgendaDialog({ editable = false } = {}) {
     if (action === "activate") {
       const row = control.closest(".agenda-editor-row");
       const title = row?.querySelector(".agenda-title-input")?.value.trim() || "выбранный вопрос";
-      if (!await confirmDialog(`Сделать текущим вопрос «${title}»? Изменения повестки будут сохранены.`, "Сделать текущим", "Отмена")) return;
+      if (!await confirmDialog(`Сделать текущим вопрос «${title}»? Изменения повестки будут сохранены.`, "Сделать текущим", "Отмена", false)) return;
     }
     try {
       saving = true;
@@ -416,13 +416,14 @@ function openAgendaDialog({ editable = false } = {}) {
   release = openModal(dialog, { onEscape: close, initialFocus: () => dialog.querySelector("[data-dialog-close]") });
 }
 
-function confirmDialog(title, yesLabel = "Подтвердить", noLabel = "Отмена") {
+// danger: the red fill is only for destructive answers; a plain confirmation uses the primary button.
+function confirmDialog(title, yesLabel = "Подтвердить", noLabel = "Отмена", danger = true) {
   return new Promise((resolve) => {
     const backdrop = document.createElement("div");
     backdrop.className = "form-dialog-backdrop";
     const dialog = document.createElement("div");
     dialog.className = "form-dialog confirm-dialog";
-    dialog.innerHTML = `<button type="button" class="dialog-icon-close" data-dialog-close data-confirm-no aria-label="Закрыть">×</button><h3>${escapeHtml(title)}</h3><div class="actions"><button type="button" class="button button-secondary" data-confirm-no>${escapeHtml(noLabel)}</button><button type="button" class="button button-danger" data-confirm-yes>${escapeHtml(yesLabel)}</button></div>`;
+    dialog.innerHTML = `<button type="button" class="dialog-icon-close" data-dialog-close data-confirm-no aria-label="Закрыть">×</button><h3>${escapeHtml(title)}</h3><div class="actions"><button type="button" class="button button-secondary" data-confirm-no>${escapeHtml(noLabel)}</button><button type="button" class="button ${danger ? "button-danger" : "button-primary"}" data-confirm-yes>${escapeHtml(yesLabel)}</button></div>`;
     backdrop.append(dialog);
     document.body.append(backdrop);
     let finished = false;
@@ -696,7 +697,7 @@ const canConnectUc = () => ["operator", "secretary", "admin"].includes(state.pro
 async function startPreparedConference() {
   if (!canConnectUc() || state.meeting?.status !== "ready") return;
   try {
-    if (!await confirmDialog("Начать конференцию и открыть вход участникам?", "Начать конференцию", "Отмена")) return;
+    if (!await confirmDialog("Начать конференцию и открыть вход участникам?", "Начать конференцию", "Отмена", false)) return;
     await state.api.post(`/meetings/${encodeURIComponent(state.profile.meetingId)}/start`, {});
     await refreshAll();
     await autoPublishOwnCamera();

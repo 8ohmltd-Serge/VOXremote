@@ -272,6 +272,7 @@ export function closeDocumentViewer({ restoreFocus = true } = {}) {
   clearInterval(current.poll);
   clearInterval(current.pointerPoll);
   clearTimeout(current.viewportTimer);
+  clearTimeout(current.followNoticeTimer);
   clearTimeout(current.pendingRefresh);
   current.pageRender?.cancel();
   current.abort?.abort();
@@ -402,7 +403,9 @@ async function refreshScene(viewer) {
     '<span title="' + escapeHtml(item.displayName) + '"><i style="background:' + item.color + '"></i>' +
     escapeHtml(shortName(item.displayName)) + '</span>').join("");
   drawAnnotations(viewer);
-  if (viewer.follow && (!prior || JSON.stringify(prior.viewport) !== JSON.stringify(scene.viewport))) {
+  // The first scene always lands on the show position (the leader reopening a
+  // window too); later changes are followed only while following is on.
+  if (viewer.presentation && (!prior || (viewer.follow && JSON.stringify(prior.viewport) !== JSON.stringify(scene.viewport)))) {
     await applyViewport(viewer, scene.viewport);
   }
 }
@@ -522,23 +525,46 @@ function scheduleViewport(viewer) {
 
 function updateFollowingButton(viewer) {
   const button = viewer.root.querySelector('[data-viewer="follow"]');
-  if (!button) return;
-  const holder = viewer.pointerState?.holder;
-  button.hidden = Boolean(viewer.pointerState?.you?.holder);
-  button.disabled = !holder;
-  const label = !holder ? "Ожидание владельца указки" : viewer.follow
-    ? `Следую за владельцем указки: ${holder.displayName} · отключить`
-    : `Свободный просмотр · следовать за владельцем указки: ${holder.displayName}`;
-  button.innerHTML = followIcon(viewer.follow);
-  button.title = label;
-  button.setAttribute("aria-label", label);
-  button.classList.toggle("selected", viewer.follow);
-  button.setAttribute("aria-pressed", String(viewer.follow));
+  if (button) {
+    // Whoever drives the shared view has nobody to follow.
+    button.hidden = !viewer.followAvailable;
+    const label = viewer.follow ? "Вы следуете за показом · отключить" : "Вы смотрите самостоятельно · вернуться к показу";
+    button.innerHTML = followIcon(viewer.follow);
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.classList.toggle("selected", viewer.follow);
+    button.setAttribute("aria-pressed", String(viewer.follow));
+  }
+  updateMoveHint(viewer);
+  renderPointerStatus(viewer);
+}
+
+// The hand tool does different things for different people: say which.
+function updateMoveHint(viewer) {
+  const hint = viewer.root.querySelector("[data-move-hint]");
+  const move = viewer.root.querySelector('[data-tool="move"]');
+  if (!hint || !move) return;
+  const everyone = viewer.canDriveViewport;
+  hint.textContent = everyone ? "Видят все" : "Только у вас";
+  const label = everyone ? "Перемещение документа · видят все" : "Перемещение документа · только у вас";
+  move.title = label;
+  move.setAttribute("aria-label", label);
+}
+
+function setFollowNotice(viewer, text) {
+  clearTimeout(viewer.followNoticeTimer);
+  viewer.followNotice = text;
+  viewer.followNoticeTimer = text ? setTimeout(() => {
+    if (current !== viewer) return;
+    viewer.followNotice = null;
+    renderPointerStatus(viewer);
+  }, 7000) : null;
 }
 
 function pauseFollowing(viewer) {
   if (!viewer.followAvailable || !viewer.follow) return;
   viewer.follow = false;
+  setFollowNotice(viewer, null);
   updateFollowingButton(viewer);
 }
 
@@ -594,10 +620,14 @@ function applyPointerState(viewer, state) {
   const previousOwner = viewer.pointerState?.holder?.userId ?? null;
   viewer.pointerState = state;
   const you = state.you ?? {};
+  // While somebody holds the pointer only that person moves the shared view
+  // (one cannot point at a page somebody else may scroll); otherwise the show
+  // leader (or controller) drives it. Everybody else follows.
   viewer.canDriveViewport = state.holder ? Boolean(you.holder) : viewer.legacyCanDriveViewport;
-  viewer.followAvailable = !you.holder;
-  if (you.holder) viewer.follow = false;
+  viewer.followAvailable = Boolean(viewer.pointerBase) && !viewer.canDriveViewport;
+  if (viewer.canDriveViewport) viewer.follow = false;
   else if (state.holder?.userId && state.holder.userId !== previousOwner) {
+    if (!viewer.follow) setFollowNotice(viewer, "Показ перешёл к " + state.holder.displayName + " · вы снова следуете за показом");
     viewer.follow = true;
     void applyViewport(viewer, viewer.scene?.viewport);
   }
@@ -686,10 +716,20 @@ function renderPointerStatus(viewer) {
   const state = viewer.pointerState ?? { you: {} };
   const you = state.you ?? {};
   const parts = [];
+  const leader = viewer.presentation?.leaderName || viewer.presentation?.startedByName;
+  parts.push('<span class="document-show-leader">Документ ведёт: <strong>' +
+    (viewer.canDriveViewport ? 'вы' : escapeHtml(state.holder?.displayName || leader || 'ведущий показа')) + '</strong></span>');
   if (state.holder) {
     parts.push('<span class="document-pointer-holder"><i aria-hidden="true"></i>' + (you.holder ? 'Указка у вас' :
       'Указкой управляет: <strong>' + escapeHtml(state.holder.displayName) + '</strong>') + '</span>');
+  } else if (state.policy?.enabled !== false) parts.push('<span class="document-pointer-wait">Указка: свободна</span>');
+  if (viewer.followAvailable) {
+    parts.push(viewer.follow
+      ? '<span class="document-follow-state">Вы следуете за показом</span>'
+      : '<span class="document-follow-state is-free">Вы смотрите самостоятельно</span>' +
+        '<button type="button" data-viewer="resume-follow">Вернуться к показу</button>');
   }
+  if (viewer.followNotice) parts.push('<span class="document-follow-notice">' + escapeHtml(viewer.followNotice) + '</span>');
   if (you.holder) parts.push('<button type="button" data-pointer="release">Вернуть указку</button>');
   else if (you.canManage && state.holder) parts.push('<button type="button" data-pointer="release">Забрать указку</button>');
   else if (you.canTake && state.holder) parts.push('<button type="button" data-pointer="take">Взять указку</button>');
@@ -886,7 +926,7 @@ export async function openDocumentViewer({ api, document: item, presentation = n
         : presentation?.startedByParticipantId ? presentation.startedByParticipantId === participantId
         : presentation?.startedBy === userId;
   const canDriveViewport = Boolean(presentation && (quickMeeting ? isPresentationLeader : canControl));
-  const followAvailable = Boolean(presentation && !archiveScene);
+  const followAvailable = Boolean(presentation && !archiveScene && !canDriveViewport);
   let blob;
   try {
     const response = await api.request("/documents/" + encodeURIComponent(item.id) + "/content");
@@ -918,9 +958,12 @@ export async function openDocumentViewer({ api, document: item, presentation = n
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>' +
     '<button type="button" class="dialog-icon-close" data-viewer="close" aria-label="Закрыть">×</button></div></header>' +
     (presentation || draft ? '<nav id="documentViewerTools" class="document-viewer-tools" aria-label="Инструменты пометок">' +
+      '<div class="document-tool-group" role="group" aria-label="Просмотр"><span class="document-tool-group-label">Просмотр</span>' +
       toolButton('move', 'Перемещение документа', true) +
-      (followAvailable ? '<button type="button" data-viewer="follow" class="selected" aria-pressed="true" disabled title="Ожидание владельца указки" aria-label="Ожидание владельца указки">' + followIcon(true) + '</button>' : '') +
-      (presentation && !archiveScene ? toolButton('pointer', 'Указка') : '') +
+      (presentation && !archiveScene ? '<span class="document-move-hint" data-move-hint></span>' : '') +
+      (presentation && !archiveScene ? '<button type="button" data-viewer="follow" class="selected" aria-pressed="true" hidden>' + followIcon(true) + '</button>' : '') +
+      (presentation && !archiveScene ? toolButton('pointer', 'Указка') : '') + '</div>' +
+      '<div class="document-tool-group" role="group" aria-label="Пометки"><span class="document-tool-group-label">Пометки</span>' +
       toolButton('pen', 'Перо') +
       toolButton('marker', 'Маркер') + toolButton('line', 'Линия') +
       toolButton('circle', 'Окружность') + toolButton('text', 'Текст') +
@@ -931,14 +974,14 @@ export async function openDocumentViewer({ api, document: item, presentation = n
       toolButton('eraser', canModerate ? 'Стереть пометку' : 'Стереть свою пометку') +
       '<div class="document-color-picker"><button type="button" data-viewer="palette" aria-haspopup="true" aria-expanded="false" ' +
       'title="Цвет пометок" aria-label="Цвет пометок"><i aria-hidden="true"></i></button>' +
-      '<div data-viewer-colors role="menu" aria-label="Цвет пометок" hidden></div></div>' +
+      '<div data-viewer-colors role="menu" aria-label="Цвет пометок" hidden></div></div></div>' +
       '<aside data-viewer-legend aria-label="Авторы пометок"></aside></nav>' +
       (presentation && !archiveScene ? '<div class="document-pointer-status" data-pointer-status role="status" hidden></div>' : '') : '') +
     '<div class="document-viewer-stage" tabindex="-1"><p class="document-viewer-progress" role="status">Подготовка страниц…</p><div class="document-viewer-paper"><canvas></canvas>' +
     '<svg class="document-viewer-overlay" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>' +
     (presentation && !archiveScene ? '<div class="document-pointer" data-pointer-cursor hidden>' + POINTER_ARROW_SVG + '</div>' : '') +
     '</div></div>' +
-    '<div class="document-viewer-owner" hidden></div></section>';
+    '<div class="document-annotation-author" hidden></div></section>';
   document.body.append(root);
   const sceneBase = archiveScene ? null : presentation ? "/presentations/" + presentation.id :
     draft ? "/documents/" + item.id + "/draft" : null;
@@ -950,7 +993,7 @@ export async function openDocumentViewer({ api, document: item, presentation = n
     paper: root.querySelector(".document-viewer-paper"), canvas: root.querySelector("canvas"),
     overlay: root.querySelector(".document-viewer-overlay"), colors: root.querySelector("[data-viewer-colors]"),
     legend: root.querySelector("[data-viewer-legend]"), pageLabel: root.querySelector("[data-viewer-page]"),
-    zoomLabel: root.querySelector("[data-viewer-zoom]"), owner: root.querySelector(".document-viewer-owner"),
+    zoomLabel: root.querySelector("[data-viewer-zoom]"), annotationAuthor: root.querySelector(".document-annotation-author"),
     page: 1, pageCount: 1, zoom: 1, tool: "move", fontSize: 28,
     follow: followAvailable,
     pointerBase: presentation && !archiveScene ? "/presentations/" + presentation.id + "/pointer" : null,
@@ -961,6 +1004,7 @@ export async function openDocumentViewer({ api, document: item, presentation = n
       raf: null, idle: null, timer: null, busy: false, next: null, sentAt: 0, lastTap: null },
     renderToken: 0, text: null, pendingAnnotations: new Map(), pendingErases: new Set(), pendingSequence: 0, opener };
   current = viewer;
+  updateFollowingButton(viewer);
   const closeButton = root.querySelector('[data-viewer="close"]');
   root.querySelector('[data-viewer="close"]').addEventListener("click", () => {
     if (current !== viewer) return;
@@ -1182,11 +1226,11 @@ export async function openDocumentViewer({ api, document: item, presentation = n
           start: pointFromEvent(viewer, event) };
         return;
       }
-      viewer.owner.hidden = false;
-      viewer.owner.textContent = marked.dataset.author;
-      viewer.owner.style.left = event.clientX + "px";
-      viewer.owner.style.top = event.clientY + "px";
-      setTimeout(() => { if (current === viewer) viewer.owner.hidden = true; }, 3500);
+      viewer.annotationAuthor.hidden = false;
+      viewer.annotationAuthor.textContent = marked.dataset.author;
+      viewer.annotationAuthor.style.left = event.clientX + "px";
+      viewer.annotationAuthor.style.top = event.clientY + "px";
+      setTimeout(() => { if (current === viewer) viewer.annotationAuthor.hidden = true; }, 3500);
       return;
     }
     if (!viewer.canAnnotate || ["move", "eraser", "move-annotation", "pointer"].includes(viewer.tool)) return;
@@ -1388,7 +1432,13 @@ export async function openDocumentViewer({ api, document: item, presentation = n
     if (action === "follow") {
       viewer.follow = !viewer.follow;
       updateFollowingButton(viewer);
+      setFollowNotice(viewer, null);
       if (viewer.follow) await applyViewport(viewer, viewer.scene?.viewport);
+    }
+    if (action === "resume-follow") {
+      viewer.follow = true;
+      updateFollowingButton(viewer);
+      await applyViewport(viewer, viewer.scene?.viewport);
     }
   });
 }

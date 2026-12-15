@@ -53,19 +53,19 @@ h1{font-size:clamp(34px,5vw,52px);font-weight:700;letter-spacing:-.035em;line-he
 h2{font-size:20px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
 .lead{max-width:62ch;margin-top:14px;color:var(--muted);font-size:16px;line-height:1.5}
 
-/* Buttons and button-like links (UI-TYPOGRAPHY §8): regular 40/14, large 48/16, compact 32/13, radius 8.
+/* Buttons and button-like links (UI-TYPOGRAPHY §8): regular 40/13, large 48/14, compact 32/12, radius 4.
    The main action is black (beige in the dark theme); one per screen. */
 .button,button{
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid transparent;border-radius:8px;
-  background:var(--primary);color:var(--on-primary);font:inherit;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid transparent;border-radius:4px;
+  background:var(--primary);color:var(--on-primary);font:inherit;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;
   text-decoration:none;transition:transform .12s ease,opacity .15s ease,background-color .15s ease,border-color .15s ease,color .15s ease
 }
 .button:hover,button:hover:not(:disabled){opacity:.88}
 .button:active,button:active:not(:disabled){transform:scale(.98)}
 button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 button:disabled{opacity:.42;cursor:not-allowed;transform:none}
-.button.large,button.large{min-height:48px;padding:0 22px;font-size:16px}
-.button.compact,button.compact{min-height:32px;padding:0 12px;font-size:13px}
+.button.large,button.large{min-height:48px;padding:0 22px;font-size:14px}
+.button.compact,button.compact{min-height:32px;padding:0 12px;font-size:12px}
 .button.secondary,button.secondary{border-color:var(--line-strong);background:transparent;color:var(--ink)}
 .button.secondary:hover:not(:disabled),button.secondary:hover:not(:disabled){opacity:1;border-color:var(--ink)}
 .button.quiet,button.quiet{background:transparent;color:var(--muted)}

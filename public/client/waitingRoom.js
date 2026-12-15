@@ -15,6 +15,13 @@ export function createWaitingRoom({ escapeHtml, openDocumentViewer, connectWithP
     documents = [];
   }
 
+  // Dates are DD.MM.YYYY HH:MM in every interface language.
+  function formatStart(value) {
+    const part = (number) => String(number).padStart(2, "0");
+    const date = new Date(value);
+    return `${part(date.getDate())}.${part(date.getMonth() + 1)}.${date.getFullYear()} ${part(date.getHours())}:${part(date.getMinutes())}`;
+  }
+
   function render(meeting, visibleDocuments) {
     $("#connectView .connect-card").classList.add("is-waiting");
     $("#connectTitle").textContent = "Ожидание начала конференции";
@@ -24,7 +31,7 @@ export function createWaitingRoom({ escapeHtml, openDocumentViewer, connectWithP
     $("#waitingTitle").textContent = meeting.title;
     const date = Date.parse(meeting.scheduledAt);
     $("#waitingTime").textContent = Number.isFinite(date)
-      ? `Планируемое начало: ${new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" }).format(date)}`
+      ? `Планируемое начало: ${formatStart(date)}`
       : "Время начала уточняется";
     $("#waitingStatus").textContent = "Ожидаем запуска организатором. Подключение начнётся автоматически.";
     const agenda = (meeting.agenda ?? []).filter((item) => item.kind !== "intermission");

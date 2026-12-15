@@ -62,7 +62,7 @@
 .surface-room-planner .actions button { white-space: nowrap; }
 
 /* ---------- Fields: the same height as a regular button ---------- */
-:is(.surface-service, .surface-room-planner, .surface-audio, .surface-media-graph, .surface-equipment, #appView, #connectView, .surface-entry)
+:is(.surface-service, .surface-room-planner, .surface-audio, .surface-media-graph, .surface-equipment, #appView, #connectView, .surface-entry, .form-dialog)
   :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select) {
   min-height: var(--vx-control-md) !important;
   height: var(--vx-control-md);
@@ -81,7 +81,7 @@
   font-size: 14px !important;
 }
 /* iPad and phone browsers zoom into fields with text below 16 px: the participant and entry pages keep 16 px. */
-:is(#appView, #connectView, .surface-entry)
+:is(#appView, #connectView, .surface-entry, .form-dialog)
   :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select) { font-size: 16px !important; }
 :where(.surface-control-panel :is(#pairing, #technical, #notReady))
   :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select) { font-size: 16px !important; }
