@@ -14,7 +14,7 @@ import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expand
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.46";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.47";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -59,7 +59,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.46"), import("./clientOperations.js?v=0.9.46"), import("./roomControlEvents.js?v=0.9.46")
+    import("./clientViews.js?v=0.9.47"), import("./clientOperations.js?v=0.9.47"), import("./roomControlEvents.js?v=0.9.47")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -832,6 +832,18 @@ async function refreshMediaDevices(requestPermissions = false) {
   return state.mediaDevices;
 }
 
+export async function videoDimensions(width, height) {
+  const meetingId = state.profile?.meetingId;
+  if (state.api && meetingId) {
+    const caps = await state.api.get(`/mcu/rtp-capabilities?meetingId=${encodeURIComponent(meetingId)}`).catch(() => null);
+    const target = caps?.cameraHeight;
+    if ([360, 540, 720, 1080].includes(target)) {
+      return { width: { ideal: target * 16 / 9, max: target * 16 / 9 }, height: { ideal: target, max: target } };
+    }
+  }
+  return { width: { ideal: width }, height: { ideal: height } };
+}
+
 function deviceConstraint(deviceId) {
   return deviceId ? { deviceId: { exact: deviceId } } : {};
 }
@@ -1252,7 +1264,7 @@ async function recoverSuspendedVideo(reason) {
   if (current && current.readyState === "live" && !current.muted) return;
   const media = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
     ...deviceConstraint(state.selectedVideoInputId), facingMode: state.selectedVideoInputId ? undefined : { ideal: "user" },
-    width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 }
+    ...await videoDimensions(1280, 720), frameRate: { ideal: 24, max: 30 }
   } });
   const replacement = media.getVideoTracks()[0];
   if (!replacement || replacement.readyState !== "live") throw new Error("iPadOS не вернул активный видеотрек");
@@ -1284,8 +1296,7 @@ async function enableLocalAv() {
     video: needVideo ? {
       ...deviceConstraint(state.selectedVideoInputId),
       facingMode: state.selectedVideoInputId ? undefined : { ideal: "user" },
-      width: { ideal: state.profile?.remote ? 640 : 1280 },
-      height: { ideal: state.profile?.remote ? 360 : 720 },
+      ...await videoDimensions(state.profile?.remote ? 640 : 1280, state.profile?.remote ? 360 : 720),
       frameRate: { ideal: state.profile?.remote ? 15 : 24, max: state.profile?.remote ? 20 : 30 }
     } : false
   }).catch((error) => { throw mediaAccessError(error, needAudio && needVideo ? "av" : needAudio ? "microphone" : "camera"); });

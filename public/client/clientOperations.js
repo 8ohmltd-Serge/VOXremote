@@ -4,7 +4,7 @@ import {
   TECHNICAL_CONFERENCE_ROLES, CONFERENCE_ROLE_LABELS, TAB_TITLES, SECRETARY_LAYOUT_DEFAULT, TAB_ID_KEY,
   THUMBNAIL_FPS, RESOURCE_CONSTRAINED_CLIENT, THUMBNAIL_DECODE_BUDGET, PRESENCE_ID, TAB_ID, state,
   EdgeHttpError, EdgeApi, escapeHtml, formatBytes, uuid, openModal, mediaAccessError, withActionBusy, forgetFormDrafts, saveProfile, loadMediaDevicePreferences, saveMediaDevicePreferences,
-  refreshMediaDevices, deviceConstraint, mediaDeviceOptions, applyAudioOutputSelection, changeMediaDevice,
+  refreshMediaDevices, videoDimensions, deviceConstraint, mediaDeviceOptions, applyAudioOutputSelection, changeMediaDevice,
   saveActiveSession, clearActiveSession, enterApplication, voteStorageKey, loadVoteSelections,
   saveVoteSelections, connectError, notify, roomSeatScheme,
   maybeOfferRoomStation, connectWithProfile, consumeConferenceHandoff, autoPublishOwnCamera,
@@ -31,12 +31,12 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.46";
+} from "./app.js?v=0.9.47";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture, markMicrophoneCapturePolicy,
-  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.46";
+  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.47";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -1024,6 +1024,7 @@ async function openCamera() {
     throw new Error("Камера работает только по защищённому адресу (HTTPS). Откройте пульт по HTTPS.");
   }
   let media;
+  const dimensions = await videoDimensions(state.profile?.remote ? 960 : 1280, state.profile?.remote ? 540 : 720);
   try {
     media = await navigator.mediaDevices.getUserMedia({
       // Microphone ownership is independent. Reopening/changing the camera
@@ -1032,8 +1033,7 @@ async function openCamera() {
       video: {
         ...deviceConstraint(state.selectedVideoInputId),
         facingMode: state.selectedVideoInputId ? undefined : { ideal: "user" },
-        width: { ideal: state.profile?.remote ? 960 : 1280 },
-        height: { ideal: state.profile?.remote ? 540 : 720 },
+        ...dimensions,
         frameRate: { ideal: state.profile?.remote ? 20 : 24, max: state.profile?.remote ? 24 : 30 }
       }
     });
@@ -1042,7 +1042,7 @@ async function openCamera() {
       throw mediaAccessError(preferredError, "camera");
     }
     try {
-      media = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+      media = await navigator.mediaDevices.getUserMedia({ audio: false, video: dimensions.height.max ? dimensions : true });
     } catch (fallbackError) {
       throw mediaAccessError(fallbackError?.name ? fallbackError : preferredError, "camera");
     }
@@ -3092,3 +3092,56 @@ export { httpForm, voteElectorateCandidates, voteCreationForm, formatAgendaTime,
   serviceStatus, serviceReassign, serviceConfirm, assignSeat, assignPresenterWorkplace, releaseSeat, claimSeat, createVote, castVote,
   castAdvancedVote, createNextVoteRound, uploadDocument, importArchivedDocument, uploadAgendaDocument,
   openDocument, startPresentationBroadcast, shareScreen, stopScreenShare, installPwa, toggleFullscreen };
+
+$("#microphoneDock")?.addEventListener("click", event => {
+  if (event.target.closest('[data-action="video-channels"]')) openVideoChannels();
+});
+
+function openVideoChannels() {
+  const meetingId = state.profile.meetingId;
+  const base = "/meetings/"+encodeURIComponent(meetingId)+"/video-recordings";
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-label","Видеозапись");
+  dialog.innerHTML = '<h2>Видеозапись</h2><p role="status"></p><div></div><form method="dialog"><button class="button">Закрыть</button></form>';
+  document.body.append(dialog);
+  dialog.showModal();
+  const status = dialog.querySelector("p"), box = dialog.querySelector("div");
+  let timer, pending=false;
+  const refresh = async () => {
+    clearTimeout(timer);
+    if (!dialog.open || pending) return;
+    if (state.profile?.meetingId !== meetingId) return dialog.close();
+    pending=true;
+    try {
+      const data = await state.api.get(base);
+      status.textContent = "Занято каналов "+data.channelsUsed+" / "+data.channelLimit;
+      const buttons = [];
+      const add = (label, action, disabled=false) => {
+        const b=document.createElement("button");
+        b.type="button";b.className="button";b.textContent=label;b.disabled=disabled;
+        b.onclick=async()=>{
+          if(pending)return;
+          pending=true;clearTimeout(timer);b.disabled=true;
+          try { await action(); pending=false; await refresh(); }
+          catch(error){status.textContent=error.message;pending=false;b.disabled=false;timer=setTimeout(refresh,6000);}
+        };
+        const row=document.createElement("p");row.append(b);buttons.push(row);
+      };
+      for(const entry of data.active) add("Остановить · "+entry.sourceLabel,async()=>{
+        if(window.confirm("Остановить видеозапись?"))
+          await state.api.post(base+"/"+encodeURIComponent(entry.id)+"/stop",{});
+      },entry.status!=="recording");
+      for(const source of data.sources) {
+        if(data.active.some(r=>r.source.kind===source.kind && (r.source.streamId??null)===(source.streamId??null)))continue;
+        add("Записать · "+source.label,()=>state.api.post(base,{kind:source.kind,streamId:source.streamId}),
+          !data.storage.ready || !source.ready || (!data.channelsAvailable && !source.reservedChannel));
+      }
+      const focused=[...box.querySelectorAll("button")].indexOf(document.activeElement);
+      box.replaceChildren(...buttons);
+      if(focused>=0)box.querySelectorAll("button")[focused]?.focus();
+    } catch(error){status.textContent=error.message;}
+    finally {pending=false;if(dialog.open)timer=setTimeout(refresh,4000);}
+  };
+  dialog.onclose=()=>{clearTimeout(timer);dialog.remove();};
+  void refresh();
+}

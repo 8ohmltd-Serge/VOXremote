@@ -47,7 +47,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.46";
+} from "./app.js?v=0.9.47";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -740,9 +740,10 @@ function microphoneIcon(kind) {
 }
 
 function recordingToggleHtml(meetingPaused) {
-  if (!can("conference.recording")) return "";
+  const video = can("conference.videoRecordings.manage") ? '<button type="button" class="button button-secondary" data-action="video-channels">Видеозапись</button>' : "";
+  if (!can("conference.recording")) return video;
   const recording = Boolean(state.recordingStatus?.enabled);
-  return `<button type="button" class="button secretary-record-toggle ${recording ? "is-recording" : "is-off"}" data-action="secretary-toggle-recording" ${meetingPaused ? "disabled" : ""} aria-pressed="${recording}" title="${recording ? "Остановить запись конференции" : "Включить запись конференции"}"><i class="record-dot" aria-hidden="true"></i>${meetingPaused ? "Запись на паузе" : recording ? "Остановить запись" : "Включить запись"}</button>`;
+  return video + `<button type="button" class="button secretary-record-toggle ${recording ? "is-recording" : "is-off"}" data-action="secretary-toggle-recording" ${meetingPaused ? "disabled" : ""} aria-pressed="${recording}" title="${recording ? "Остановить запись конференции" : "Включить запись конференции"}"><i class="record-dot" aria-hidden="true"></i>${meetingPaused ? "Запись на паузе" : recording ? "Остановить запись" : "Включить запись"}</button>`;
 }
 
 function presentationDockHtml() {
@@ -755,7 +756,7 @@ function renderMicrophoneDock() {
   const dock = $("#microphoneDock");
   const participant = state.meeting?.participants?.[state.participantId];
   if (!participant || participant.permissions?.canSpeak === false || ["observer", "auditor", "interpreter", "translator", "service", "technician", "signage"].includes(participant.role)) {
-    const extra = `${participant && can("conference.recording") ? recordingToggleHtml(Boolean(state.meeting?.pausedAt)) : ""}${presentationDockHtml()}`;
+    const extra = `${participant && (can("conference.recording") || can("conference.videoRecordings.manage")) ? recordingToggleHtml(Boolean(state.meeting?.pausedAt)) : ""}${presentationDockHtml()}`;
     dock.hidden = !extra;
     dock.innerHTML = extra;
     return;
