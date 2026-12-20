@@ -395,7 +395,7 @@ async function refreshScene(viewer) {
       '" data-color="' + color + '" style="--swatch:' + color + '" title="' + escapeHtml(description) +
       '" aria-label="' + escapeHtml(description) + '" role="menuitemradio" aria-checked="' +
       (color === viewer.color) + '" ' + (occupied ? 'disabled' : '') +
-      '><i aria-hidden="true"></i><span>' + escapeHtml(status) + '</span></button>';
+      '><i aria-hidden="true"></i><span>' + escapeHtml(occupied && shortOwners ? `${status}: ${shortOwners}` : status) + '</span></button>';
   }).join("");
   const swatch = viewer.root.querySelector('[data-viewer="palette"]');
   if (swatch) swatch.style.setProperty("--swatch", viewer.color ?? "transparent");
