@@ -1,4 +1,7 @@
 {
+ "Звуковая дорожка недоступна": "Tonspur nicht verfügbar",
+ "Не удалось сохранить звук участника": "Teilnehmerton konnte nicht gespeichert werden",
+ "Некорректный сегмент": "Ungültiges Segment",
  "Видеозапись · —": "Videoaufnahme · —",
  "Канал {0} · {1}": "Kanal {0} · {1}",
  "Авто · звук источника или зала": "Automatisch · Quellen- oder Raumton",

@@ -1,4 +1,7 @@
 {
+ "Звуковая дорожка недоступна": "Pista de audio no disponible",
+ "Не удалось сохранить звук участника": "No se pudo guardar el audio del participante",
+ "Некорректный сегмент": "Segmento no válido",
  "Видеозапись · —": "Grabación de vídeo · —",
  "Канал {0} · {1}": "Canal {0} · {1}",
  "Авто · звук источника или зала": "Auto · audio de la fuente o de la sala",
