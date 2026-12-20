@@ -47,7 +47,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.50";
+} from "./app.js?v=0.9.51";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -305,7 +305,7 @@ function roomControlSpecial(item, value) {
     const knob = validControlColor(item.levelKnobColor) ? item.levelKnobColor : "#111111";
     const { gradient, angle } = circularPaint({ ...item, levelFillColor: fill, levelEmptyColor: empty }, current);
     const knobStyle = ["round", "square", "line", "needle", "needle-thin", "none"].includes(item.levelKnob) ? item.levelKnob : "round";
-    return `<div class="room-control-circular knob-${knobStyle}" data-room-control-circular="${escapeHtml(item.id)}" role="slider" tabindex="0" aria-label="${escapeHtml(item.label || item.id)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${current}" style="${roomControlBorderVars(item)}--level-hole:${Math.max(28, 100 - (item.levelTrackWidth ?? 8) * 2)}%;--level-background:${background};--level-center:${center};--level-knob:${knob};--knob-angle:${angle}deg"><span class="room-control-circular-track" style="background:${gradient}"></span><span class="room-control-circular-center"><span>${escapeHtml(item.label)}</span><output>${current}</output></span><span class="room-control-circular-knob" aria-hidden="true"><i></i></span></div>`;
+    return `<div class="room-control-circular knob-${knobStyle}" data-room-control-circular="${escapeHtml(item.id)}" role="slider" tabindex="0" aria-label="${escapeHtml(item.label || item.id)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${current}" style="${roomControlBorderVars(item)}--level-hole:${Math.max(28, 100 - (item.levelTrackWidth ?? 8) * 2)}%;--level-background:${background};--level-center:${center};--level-knob:${knob};--knob-angle:${angle}deg"><span class="room-control-circular-track" style="background:${gradient}"></span><span class="room-control-circular-center">${item.label?.includes("{{value}}") ? `<span>${escapeHtml(item.label.split("{{value}}")[0])}<output>${current}</output>${escapeHtml(item.label.split("{{value}}").slice(1).join(""))}</span>` : `<span>${escapeHtml(item.label)}</span><output>${current}</output>`}</span><span class="room-control-circular-knob" aria-hidden="true"><i></i></span></div>`;
   }
   if (item.type !== "dpad") return "";
   const mode = ["4", "8", "joystick"].includes(item.dpadMode) ? item.dpadMode : "4";
@@ -740,10 +740,24 @@ function microphoneIcon(kind) {
 }
 
 function recordingToggleHtml(meetingPaused) {
-  const video = can("conference.videoRecordings.manage") ? '<button type="button" class="button button-secondary" data-action="video-channels">Видеозапись</button>' : "";
+  const meetingId = state.profile?.meetingId;
+    if (meetingId && !state.refreshVideoChannels && can("conference.videoRecordings.manage") && (state.videoMeeting !== meetingId || Date.now() - state.videoReadAt > 4000)) {
+      if (state.videoMeeting !== meetingId) state.videoChannelCount = null;
+      state.videoMeeting = meetingId;
+      state.videoReadAt = Date.now();
+      const read = state.videoReadAt;
+      void state.api.request(`/meetings/${encodeURIComponent(meetingId)}/video-recordings`, {cache:"no-store"}).catch(() => null).then(data => {
+        if (state.refreshVideoChannels || read !== state.videoReadAt) return;
+        if (state.profile?.meetingId !== meetingId || state.videoMeeting !== meetingId) return;
+        state.videoChannelCount = data?.active?.filter(entry => entry.status === "recording").length ?? "—";
+        const button = document.querySelector('[data-action="video-channels"]');
+        if (button) button.textContent = "Видеозапись · " + state.videoChannelCount;
+      });
+    }
+  const video = can("conference.videoRecordings.manage") ? `<button type="button" class="button button-secondary" data-action="video-channels">Видеозапись · ${state.videoChannelCount ?? "—"}</button>` : "";
   if (!can("conference.recording")) return video;
   const recording = Boolean(state.recordingStatus?.enabled);
-  return video + `<button type="button" class="button secretary-record-toggle ${recording ? "is-recording" : "is-off"}" data-action="secretary-toggle-recording" ${meetingPaused ? "disabled" : ""} aria-pressed="${recording}" title="${recording ? "Остановить запись конференции" : "Включить запись конференции"}"><i class="record-dot" aria-hidden="true"></i>${meetingPaused ? "Запись на паузе" : recording ? "Остановить запись" : "Включить запись"}</button>`;
+  return video + `<button type="button" class="button secretary-record-toggle ${recording ? "is-recording" : "is-off"}" data-action="secretary-toggle-recording" ${meetingPaused ? "disabled" : ""} aria-pressed="${recording}" title="${recording ? "Остановить запись аудиопротокола" : "Начать запись аудиопротокола"}"><i class="record-dot" aria-hidden="true"></i>${meetingPaused ? "Запись на паузе" : recording ? "Остановить запись аудиопротокола" : "Начать запись аудиопротокола"}</button>`;
 }
 
 function presentationDockHtml() {
@@ -1531,7 +1545,8 @@ function conferenceHtml() {
         : `<button class="button button-quiet" data-action="uc-connect-plan" data-plan-id="${escapeHtml(plan.id)}" title="${escapeHtml(reason || auto.detail || plan.title)}" ${reason ? "disabled" : ""}>Подключить видеовстречу · ${escapeHtml(plan.title)}</button>${reason ? `<small class="uc-speaker-reason">${escapeHtml(reason)}</small>` : ""}`;
     }).join("") : "";
   const speakersPanel = `<article class="panel panel-pad conference-speakers-panel"><div class="section-title-row"><h4 class="panel-title">Выступают</h4><span class="live-badge">● В эфире ${state.meeting.activeSpeakerIds.length + ucLiveCount}</span></div>${activeSpeakers}${ucSpeakerActions ? `<div class="action-strip compact uc-speaker-actions">${ucSpeakerActions}</div>` : ""}</article>`;
-  const secretaryDashboard = state.profile.role !== "secretary" ? "" : `<div class="secretary-layout-grid">${secretaryLayoutPanel("program", programPanel)}${secretaryLayoutPanel("channels", channelsPanel)}${secretaryLayoutPanel("queue", queuePanel)}${secretaryLayoutPanel("speakers", speakersPanel)}${secretaryLayoutPanel("protocol", secretaryWorkspaceHtml())}</div><div class="secretary-extra-panels">${voteStatus}${presentationOffer}${materialOffer}</div>`;
+  const nameSize = Number(state.secretaryLayoutDraft?.bodyFontSize ?? state.secretaryLayout?.bodyFontSize ?? state.workspaceRoleLayout?.bodyFontSize) || 14;
+  const secretaryDashboard = state.profile.role !== "secretary" ? "" : `<div class="secretary-layout-grid" style="--workspace-body-font-size:${nameSize}px">${secretaryLayoutPanel("program", programPanel)}${secretaryLayoutPanel("channels", channelsPanel)}${secretaryLayoutPanel("queue", queuePanel)}${secretaryLayoutPanel("speakers", speakersPanel)}${secretaryLayoutPanel("protocol", secretaryWorkspaceHtml())}</div><div class="secretary-extra-panels">${voteStatus}${presentationOffer}${materialOffer}</div>`;
   // Live floor state on the right; reference cards (materials, show, last vote) fill the space under the picture.
   const belowCards = `${presentationOffer}${materialOffer}${voteStatus}`;
   const belowProgram = belowCards ? `<div class="conference-below">${belowCards}</div>` : "";
@@ -1563,7 +1578,7 @@ function conferenceHtml() {
     workspaceDashboard = `<div class="workspace-area"><div class="secretary-layout-grid workspace-grid${gridMode === "percent" ? " is-percent-grid" : gridMode === "pixel" ? " is-pixel-grid" : ""}${state.secretaryLayoutDraft ? " is-editing" : ""}" style="grid-auto-rows:${WORKSPACE_ROW}px;column-gap:${gridMode === "span" ? WORKSPACE_GAP : 0}px;--workspace-body-font-size:${layout.bodyFontSize ?? state.workspaceRoleLayout?.bodyFontSize ?? 14}px;--workspace-title-font-size:${layout.titleFontSize ?? state.workspaceRoleLayout?.titleFontSize ?? 18}px">${layout.order.filter((id) => panels[id]).map((id) => secretaryLayoutPanel(id, panels[id])).join("")}</div></div>`;
     watchProgramTiles();
   }
-  const standardDashboard = workspaceDashboard || `<div class="conference-dashboard ${focusVote ? "has-focus" : ""}"><div class="conference-main-column">${voteFocus}${programPanel}${belowProgram}</div><div class="conference-side-stack">${speakersPanel}${queuePanel}</div></div>`;
+  const standardDashboard = workspaceDashboard || `<div class="conference-dashboard ${focusVote ? "has-focus" : ""}" style="--workspace-body-font-size:${nameSize}px"><div class="conference-main-column">${voteFocus}${programPanel}${belowProgram}</div><div class="conference-side-stack">${speakersPanel}${queuePanel}</div></div>`;
   return `
     ${cameraSetupNoticeHtml()}
     <header class="conference-agenda-bar"><span class="agenda-number">${activeAgendaIndex || "—"}</span><div><small>${state.meeting.pausedAt ? "Конференция на паузе" : activeAgenda ? "Обсуждается сейчас" : "Повестка"}</small><strong>${escapeHtml(activeAgenda?.title ?? "Текущий вопрос не выбран")}</strong></div><div class="conference-agenda-actions">${agendaAction}${pauseAction}${closeAction ? `<span class="conference-agenda-danger">${closeAction}</span>` : ""}</div></header>

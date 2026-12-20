@@ -14,7 +14,7 @@ import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expand
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.50";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.51";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -59,7 +59,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.50"), import("./clientOperations.js?v=0.9.50"), import("./roomControlEvents.js?v=0.9.50")
+    import("./clientViews.js?v=0.9.51"), import("./clientOperations.js?v=0.9.51"), import("./roomControlEvents.js?v=0.9.51")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -376,8 +376,7 @@ observeBottomControls();
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-// crypto.randomUUID() exists only in a secure context. Plain HTTP must still
-// load the module far enough to show the HTTPS warning below.
+// HTTP must reach the HTTPS warning without randomUUID.
 function uuid() {
   if (typeof crypto?.randomUUID === "function") {
     try { return crypto.randomUUID(); } catch (_) { /* insecure context */ }
@@ -403,8 +402,7 @@ const CAMERA_AUTO_KEY = "edge-s-auto-camera";
 const MICROPHONE_AUTO_KEY = "edge-s-auto-microphone";
 const MEDIA_DEVICE_KEY = "edge-s-media-devices-v0.5";
 const TRANSLATION_VOLUME_KEY = "edge-s-translation-volume";
-// The build is the ?v= of this module URL, i.e. the one index.html requested.
-// A single place (index.html) is bumped by the release; no second constant drifts.
+// Use the build from index.html's module URL.
 const CLIENT_BUILD = new URL(import.meta.url).searchParams.get("v") || null;
 const interfaceLocale = () => participantLanguage(state.profile?.userId);
 const uiText = (key) => participantText(key, interfaceLocale());
@@ -726,8 +724,7 @@ function mediaAccessError(error, kind = "av") {
 function actionKey(target) {
   return target ? JSON.stringify({ ...target.dataset }) : null;
 }
-// Marks the pressed control busy until its action settles. The key survives a
-// re-render, so a freshly painted copy of the same button is also ignored (A-12).
+// Suppress repeated actions across renders (A-12).
 async function withActionBusy(target, action) {
   const key = actionKey(target);
   if (key && state.busyActions.has(key)) return undefined;
@@ -982,8 +979,7 @@ function connectError(message = null) {
 }
 
 const NOTICE_LIMIT = 3;
-// Toasts stack instead of replacing each other: a later success never hides
-// an earlier error, and every toast is announced by its own live role.
+// Stack toasts with separate live regions.
 function notify(message, timeout = 5000, options = {}) {
   const stack = $("#notice");
   if (!stack) return;
@@ -1794,6 +1790,10 @@ async function startEventStream() {
         const dataLine = frame.split("\n").find((line) => line.startsWith("data:"));
         let eventPayload = null;
         try { eventPayload = dataLine ? JSON.parse(dataLine.slice(5).trim())?.payload : null; } catch (_) {}
+        if (eventType === "connected" || eventType?.startsWith("recordcore.")) {
+          state.videoReadAt = 0;
+          state.refreshVideoChannels?.();
+        }
         if (eventType === "connected") {
           if (state.eventReconnectAttempts > 0 && state.headphoneChoice === "headphones") {
             state.headphoneChoice = null;

@@ -31,12 +31,12 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.50";
+} from "./app.js?v=0.9.51";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture, markMicrophoneCapturePolicy,
-  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.50";
+  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.51";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -3098,50 +3098,104 @@ $("#microphoneDock")?.addEventListener("click", event => {
 });
 
 function openVideoChannels() {
+  if (state.refreshVideoChannels) return state.refreshVideoChannels();
+  const api=state.api;
   const meetingId = state.profile.meetingId;
   const base = "/meetings/"+encodeURIComponent(meetingId)+"/video-recordings";
   const dialog = document.createElement("dialog");
+  dialog.className="video-channels";
   dialog.setAttribute("aria-label","Видеозапись");
   dialog.innerHTML = '<h2>Видеозапись</h2><p role="status"></p><div></div><form method="dialog"><button class="button">Закрыть</button></form>';
   document.body.append(dialog);
   dialog.showModal();
   const status = dialog.querySelector("p"), box = dialog.querySelector("div");
-  let timer, pending=false;
+  let timer, pending=false, dirty=false;
+  const current=()=>dialog.open && state.api===api && state.profile?.meetingId===meetingId && can("conference.videoRecordings.manage");
+  const read=()=>api.request(base,{cache:"no-store",signal:AbortSignal.timeout(10000)});
+  const sameSource=(a,b)=>a.kind===b.kind && (a.streamId??null)===(b.streamId??null);
+  const schedule=()=>{
+    if(!current())return dialog.close();
+    if(pending){dirty=true;return;}
+    clearTimeout(timer);
+    timer=setTimeout(refresh,100);
+  };
   const refresh = async () => {
     clearTimeout(timer);
     if (!dialog.open || pending) return;
-    if (state.profile?.meetingId !== meetingId) return dialog.close();
-    pending=true;
+    if (!current()) return dialog.close();
+    pending=true;dirty=false;
     try {
-      const data = await state.api.get(base);
+      const data = await read();
+      if(!current())return dialog.close();
+      if(dirty && box.childElementCount)return;
+      state.videoMeeting=meetingId;
+      state.videoReadAt=Date.now();
       status.textContent = "Занято каналов "+data.channelsUsed+" / "+data.channelLimit;
+      if (!data.storage.ready) status.textContent += " · Папка видеозаписи недоступна";
+      if (data.channelsReserved) status.textContent += " · Зарезервировано для автозапуска: " + data.channelsReserved;
+      if (data.channelsUsed > data.active.length) status.textContent += " · В других конференциях: " + (data.channelsUsed - data.active.length);
+      state.videoChannelCount = data.active.filter(entry => entry.status === "recording").length;
+      const toggle = document.querySelector('[data-action="video-channels"]');
+      if (toggle) toggle.textContent = "Видеозапись · " + state.videoChannelCount;
+      for(const failure of data.autoFailures ?? []) status.textContent+=" · "+failure.source+" — "+failure.message;
       const buttons = [];
-      const add = (label, action, disabled=false) => {
+      const add = (key,label,action,disabled=false,recording=false,reason="",changing=false) => {
         const b=document.createElement("button");
-        b.type="button";b.className="button";b.textContent=label;b.disabled=disabled;
+        b.type="button";b.className="button video-source";b.disabled=disabled;
+        b.dataset.recording=String(recording);b.dataset.key=key;
+        b.setAttribute("aria-pressed",String(recording));
+        if(!changing)b.setAttribute("aria-label",(recording?"Остановить видеозапись: ":"Начать видеозапись: ")+label);
+        const verb=document.createElement("strong");
+        verb.textContent=changing?"Изменение состояния":recording?"Остановить":"Запустить";
+        const caption=document.createElement("span");
+        caption.textContent=label;
+        b.append(verb," · ",caption);
+        if(reason)b.append(" · ",reason);
         b.onclick=async()=>{
-          if(pending)return;
+          if(pending || !current() || !b.isConnected)return;
           pending=true;clearTimeout(timer);b.disabled=true;
           try { await action(); pending=false; await refresh(); }
           catch(error){status.textContent=error.message;pending=false;b.disabled=false;timer=setTimeout(refresh,6000);}
         };
         const row=document.createElement("p");row.append(b);buttons.push(row);
       };
-      for(const entry of data.active) add("Остановить · "+entry.sourceLabel,async()=>{
+      const number=entry=>entry.channel ?? entry.archiveChannel ?? 0;
+      const label=(n,name)=>n?"Канал "+n+" · "+name:name;
+      for(const entry of [...data.active].sort((a,b)=>number(a)-number(b))) add(entry.id,label(number(entry),entry.sourceLabel),async()=>{
         if(window.confirm("Остановить видеозапись?"))
-          await state.api.post(base+"/"+encodeURIComponent(entry.id)+"/stop",{});
-      },entry.status!=="recording");
+          await api.post(base+"/"+encodeURIComponent(entry.id)+"/stop",{});
+      },entry.status!=="recording",entry.status==="recording","",entry.status!=="recording");
       for(const source of data.sources) {
-        if(data.active.some(r=>r.source.kind===source.kind && (r.source.streamId??null)===(source.streamId??null)))continue;
-        add("Записать · "+source.label,()=>state.api.post(base,{kind:source.kind,streamId:source.streamId}),
-          !data.storage.ready || !source.ready || (!data.channelsAvailable && !source.reservedChannel));
+        if(data.active.some(r=>sameSource(r.source,source)))continue;
+        add(source.kind+":"+(source.streamId??""),label(source.reservedChannel,source.label),async()=>{
+          const live=await read();
+          if(!current() || live.active.some(r=>sameSource(r.source,source)))return;
+          const available=live.sources.find(s=>sameSource(s,source));
+          if(!live.storage.ready || !available?.ready || (!live.channelsAvailable && !available.reservedChannel))return;
+          await api.post(base,{kind:source.kind,streamId:source.streamId});
+        },
+          !data.storage.ready || !source.ready || (!data.channelsAvailable && !source.reservedChannel),false,
+          !source.ready ? "Нет потока" : !data.channelsAvailable && !source.reservedChannel ? "Нет свободного канала" : "");
       }
-      const focused=[...box.querySelectorAll("button")].indexOf(document.activeElement);
+      const focused=box.contains(document.activeElement)?document.activeElement.dataset.key:null;
       box.replaceChildren(...buttons);
-      if(focused>=0)box.querySelectorAll("button")[focused]?.focus();
-    } catch(error){status.textContent=error.message;}
-    finally {pending=false;if(dialog.open)timer=setTimeout(refresh,4000);}
+      if(focused) [...box.querySelectorAll("button")].find(b=>b.dataset.key===focused)?.focus({preventScroll:true});
+    } catch(error){
+      box.replaceChildren();
+      state.videoChannelCount="—";
+      const toggle=document.querySelector('[data-action="video-channels"]');
+      if(toggle)toggle.textContent="Видеозапись · —";
+      status.textContent=error.message;
+    } finally {
+      pending=false;
+      if(dialog.open)timer=setTimeout(refresh,dirty?100:2000);
+    }
   };
-  dialog.onclose=()=>{clearTimeout(timer);dialog.remove();};
+  state.refreshVideoChannels=schedule;
+  dialog.onclose=()=>{
+    clearTimeout(timer);
+    if(state.refreshVideoChannels===schedule)state.refreshVideoChannels=null;
+    dialog.remove();
+  };
   void refresh();
 }
