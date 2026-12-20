@@ -14,7 +14,7 @@ import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expand
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.53";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.54";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -59,7 +59,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.53"), import("./clientOperations.js?v=0.9.53"), import("./roomControlEvents.js?v=0.9.53")
+    import("./clientViews.js?v=0.9.54"), import("./clientOperations.js?v=0.9.54"), import("./roomControlEvents.js?v=0.9.54")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;

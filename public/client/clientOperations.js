@@ -31,12 +31,12 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.53";
+} from "./app.js?v=0.9.54";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture, markMicrophoneCapturePolicy,
-  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.53";
+  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.54";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
@@ -3162,7 +3162,38 @@ function openVideoChannels() {
       const number=entry=>entry.channel ?? entry.archiveChannel ?? 0;
       const label=(n,name)=>n?"Канал "+n+" · "+name:name;
       for(const entry of [...data.active].sort((a,b)=>number(a)-number(b))) add(entry.id,label(number(entry),entry.sourceLabel),async()=>{
-        if(window.confirm("Остановить видеозапись?"))
+        // Stay inside the modal dialog's top layer. The page-level overlay
+        // would be inert behind it. Keep the recording id even if the slot changes.
+        const title=document.createElement("strong");
+        title.textContent="Остановить видеозапись?";
+        const channel=document.createElement("p");
+        channel.textContent=label(number(entry),entry.sourceLabel);
+        const actions=document.createElement("div");
+        actions.className="actions";
+        const cancel=document.createElement("button"), stop=document.createElement("button");
+        cancel.type=stop.type="button";
+        cancel.className="button button-secondary";
+        stop.className="button button-danger";
+        cancel.textContent="Отмена";
+        stop.textContent="Остановить";
+        cancel.dataset.key=entry.id;
+        actions.append(cancel,stop);
+        box.replaceChildren(title,channel,actions);
+        cancel.focus();
+        const approved=await new Promise(resolve=>{
+          const dismiss=()=>resolve(false);
+          dialog.addEventListener("close",dismiss,{once:true});
+          const decide=value=>{
+            dialog.removeEventListener("close",dismiss);
+            cancel.disabled=stop.disabled=true;
+            resolve(value);
+          };
+          cancel.onclick=()=>decide(false);
+          stop.onclick=()=>decide(true);
+        });
+        if(!approved || !current())return;
+        const live=await read();
+        if(current() && live.active.some(item=>item.id===entry.id && item.status==="recording"))
           await api.post(base+"/"+encodeURIComponent(entry.id)+"/stop",{});
       },entry.status!=="recording",entry.status==="recording","",entry.status!=="recording");
       for(const source of data.sources) {
