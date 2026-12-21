@@ -3297,7 +3297,6 @@
  "Короткие последовательности действий для работы в VOX-S. Названия пунктов совпадают с интерфейсом.": "Short step-by-step guides for working in VOX-S. Item names match the interface.",
  "Корпоративное пространство Контур.Толка": "Kontur Talk corporate space",
  "Корпоративный AD": "Corporate AD",
- "Красный — CPU, синий — RAM, жёлтый — задержка, чёрные метки — события. {3} — {4}.": "Red — CPU, blue — RAM, yellow — delay, black marks — events. {3} — {4}.",
  "Красным отмечены места с активными заявками.": "Seats with active requests are marked in red.",
  "Краткое состояние действующего заседания. Подробная шкала доступна администратору и технику.": "Brief state of the current meeting. The detailed timeline is available to the administrator and technician.",
  "Критические выпуски": "Critical releases",
@@ -8721,7 +8720,6 @@
  "Helpdesk не смог прочитать профиль обслуживания сервера. Проверьте профиль в ЕСИ. Ранее разрешённую диагностику можно завершить здесь.": "Helpdesk was unable to read the server's service profile. Check your ESI profile. Previously authorized diagnostics can be completed here.",
  "Helpdesk: {0}. Не удалось проверить подписанный выпуск.": "Helpdesk: {0}. Could not verify the signed release.",
  "Helpdesk: {0}. Отдельный выпуск не опубликован.": "Helpdesk: {0}. No separate release has been published.",
- "Helpdesk: {0}{1}. Этот выпуск не разрешён для VOX-S {2}.": "Helpdesk: {0}{1}. This release is not compatible with VOX-S {2}.",
  "HEX-байты": "HEX bytes",
  "HEX-кадры": "HEX frames",
  "HEX-шаблон должен начинаться минимум с двух постоянных байтов и занимать не более 256 байт": "A HEX template must start with at least two constant bytes and take no more than 256 bytes",
@@ -9149,5 +9147,9 @@
  "Конец фрагмента": "Clip end",
  "Начало фрагмента": "Clip start",
  "PGM · эфир и исходный микс": "PGM · video and raw mix",
- "Без номера": "Unnumbered"
+ "Без номера": "Unnumbered",
+ "Время начала неизвестно": "Start time unknown",
+ "События": "Events",
+ "Helpdesk: {0}. Более новой версии нет.": "Helpdesk: {0}. No newer version available.",
+ "Helpdesk: {0}{1}. Этот пакет обновления несовместим с VOX-S {2}.": "Helpdesk: {0}{1}. This update package is incompatible with VOX-S {2}."
 }

@@ -31,12 +31,12 @@ import {
   serviceRequestCategoryLabel, serviceRequestStatusLabel, serviceRequestCategoryOptions, eventRetryDelay,
   PARTICIPANT_LANGUAGES, participantLanguage, setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer,
   closeDocumentViewer, expandPresentationViewer, updateDocumentViewerRights, documentSceneEvent
-} from "./app.js?v=0.9.58";
+} from "./app.js?v=0.9.59";
 import { roomSeatDialog } from "./roomSeatScheme.js";
 import { startFaceFraming } from "./faceFraming.js?v=0.8.45";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { microphoneCapturePolicy, microphonePolicyNeedsReopen, requireVerifiedServerCapture, markMicrophoneCapturePolicy,
-  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.58";
+  switchMicrophoneCapture } from "./capturePolicy.js?v=0.9.59";
 
 // Dialog builders and roster flows live here, not in the participant bootstrap (app.js budget).
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;

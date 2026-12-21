@@ -3297,7 +3297,6 @@
  "Короткие последовательности действий для работы в VOX-S. Названия пунктов совпадают с интерфейсом.": "Secuencias breves para trabajar en VOX-S. Los nombres coinciden con la interfaz.",
  "Корпоративное пространство Контур.Толка": "Espacio corporativo de Kontur Talk",
  "Корпоративный AD": "AD corporativo",
- "Красный — CPU, синий — RAM, жёлтый — задержка, чёрные метки — события. {3} — {4}.": "Rojo — CPU, azul — RAM, amarillo — retardo, marcas negras — eventos. {3} — {4}.",
  "Красным отмечены места с активными заявками.": "Los asientos con solicitudes activas se muestran en rojo.",
  "Краткое состояние действующего заседания. Подробная шкала доступна администратору и технику.": "Estado resumido de la sesión en curso. La cronología detallada está disponible para el administrador y el técnico.",
  "Критические выпуски": "Versiones críticas",
@@ -8721,7 +8720,6 @@
  "Helpdesk не смог прочитать профиль обслуживания сервера. Проверьте профиль в ЕСИ. Ранее разрешённую диагностику можно завершить здесь.": "Helpdesk no pudo leer el perfil de mantenimiento del servidor. Compruébelo en ESI. Aquí puede finalizar un diagnóstico autorizado anteriormente.",
  "Helpdesk: {0}. Не удалось проверить подписанный выпуск.": "Helpdesk: {0}. No se pudo verificar la versión firmada.",
  "Helpdesk: {0}. Отдельный выпуск не опубликован.": "Helpdesk: {0}. No se ha publicado una versión independiente.",
- "Helpdesk: {0}{1}. Этот выпуск не разрешён для VOX-S {2}.": "Helpdesk: {0}{1}. Esta versión no es compatible con VOX-S {2}.",
  "HEX-байты": "bytes hexadecimales",
  "HEX-кадры": "marcos hexagonales",
  "HEX-шаблон должен начинаться минимум с двух постоянных байтов и занимать не более 256 байт": "Una plantilla HEX debe empezar por al menos dos bytes constantes y ocupar como máximo 256 bytes",
@@ -9149,5 +9147,9 @@
  "Конец фрагмента": "Fin del fragmento",
  "Начало фрагмента": "Inicio del fragmento",
  "PGM · эфир и исходный микс": "PGM · vídeo y mezcla sin procesar",
- "Без номера": "Sin número"
+ "Без номера": "Sin número",
+ "Время начала неизвестно": "Hora de inicio desconocida",
+ "События": "Eventos",
+ "Helpdesk: {0}. Более новой версии нет.": "Helpdesk: {0}. No hay una versión más reciente.",
+ "Helpdesk: {0}{1}. Этот пакет обновления несовместим с VOX-S {2}.": "Helpdesk: {0}{1}. Este paquete de actualización no es compatible con VOX-S {2}."
 }
