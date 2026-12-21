@@ -44,11 +44,16 @@
   const themeNames = { system: "как в системе", light: "светлое", dark: "тёмное" };
   let theme = "system";
   function applyTheme() {
+    if (document.documentElement.hasAttribute("data-fixed-light")) {
+      document.documentElement.dataset.theme = "light";
+      return;
+    }
     document.documentElement.dataset.theme = theme === "system" ? systemTheme() : theme;
     const toggle = $("#themeToggle");
     if (toggle) toggle.textContent = `Оформление: ${themeNames[theme] ?? themeNames.system}`;
   }
   function initTheme() {
+    if (document.documentElement.hasAttribute("data-fixed-light")) return applyTheme();
     theme = savedTheme();
     applyTheme();
     const toggle = $("#themeToggle");
