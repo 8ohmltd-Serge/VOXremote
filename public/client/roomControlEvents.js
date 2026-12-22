@@ -1,7 +1,7 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
-import { panelText, setPanelLevel, circularArc, circularDragValue, circularPaint, circularPointerAngle, circularRatio } from "./circularLevel.js?v=0.9.60";
+import { panelText, setPanelLevel, circularArc, circularDragValue, circularPaint, circularPointerAngle, circularRatio } from "./circularLevel.js?v=0.9.61";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
-  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.60";
+  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.61";
 
 function paintRoomControlList(list, item, entries) {
   const activeId = list.contains(document.activeElement) ? document.activeElement.dataset.listItemId : null;

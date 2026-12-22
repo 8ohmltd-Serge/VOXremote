@@ -1,4 +1,4 @@
-import { restorePanelLevels } from "./circularLevel.js?v=0.9.60";
+import { restorePanelLevels } from "./circularLevel.js?v=0.9.61";
 import { encodeIdentityHeader } from "./identityEncoding.js";
 import { faderToMixPercent, faderToVolume, gainDbLabel } from "./audioFader.js";
 import { observeBottomControls } from "./dockLayout.js";
@@ -11,11 +11,11 @@ import { PARTICIPANT_LANGUAGES, participantLanguageOptions, configureParticipant
   participantLanguage, setParticipantLanguage, applyParticipantLanguage,
   participantText, participantFormatTime } from "./i18n.js";
 import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expandPresentationViewer, closePresentationViewer,
-  updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js?v=0.9.60";
+  updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js?v=0.9.61";
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.60";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.61";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -61,7 +61,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.60"), import("./clientOperations.js?v=0.9.60"), import("./roomControlEvents.js?v=0.9.60")
+    import("./clientViews.js?v=0.9.61"), import("./clientOperations.js?v=0.9.61"), import("./roomControlEvents.js?v=0.9.61")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
