@@ -1,5 +1,29 @@
 // Angles are measured clockwise from twelve o'clock. The end may exceed 360°
 // so that an arc can cross twelve o'clock without becoming a full circle.
+// Decode only escapes written in the editor. Runtime values remain literal text.
+export function panelText(template, value) {
+  const raw = value && typeof value === "object" ? value.value : value;
+  return String(template ?? "").replace(/\\(r\\n|[rnt\\])/g, (_, key) =>
+    key === "t" ? "\t" : key === "\\" ? "\\" : "\n")
+    .replaceAll("{{value}}", () => String(raw ?? ""));
+}
+
+// A press-feedback level is local to this panel and published version.
+// Only values actually adjusted here override a later stale snapshot.
+export function restorePanelLevels(previous, next, meetingId, panelId) {
+  const key = JSON.stringify([meetingId, panelId, next.roomId, next.version, next.interfaceId]);
+  next.levelScope = key;
+  next.localLevels = previous?.levelScope === key ? previous.localLevels : new Map();
+  next.state ??= {};
+  for (const [stateKey, value] of next.localLevels) next.state[stateKey] = value;
+  return next;
+}
+
+export function setPanelLevel(project, item, value) {
+  project.localLevels?.set(item.stateKey, value);
+  (project.state ??= {})[item.stateKey] = value;
+}
+
 export function circularArc(item) {
   const start = Number(item.levelMinDegree);
   const end = Number(item.levelMaxDegree);

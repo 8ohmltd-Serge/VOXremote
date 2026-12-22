@@ -718,11 +718,8 @@ function renderPointerStatus(viewer) {
   const parts = [];
   const leader = viewer.presentation?.leaderName || viewer.presentation?.startedByName;
   parts.push('<span class="document-show-leader">Документ ведёт: <strong>' +
-    (viewer.canDriveViewport ? 'вы' : escapeHtml(state.holder?.displayName || leader || 'ведущий показа')) + '</strong></span>');
-  if (state.holder) {
-    parts.push('<span class="document-pointer-holder"><i aria-hidden="true"></i>' + (you.holder ? 'Указка у вас' :
-      'Указкой управляет: <strong>' + escapeHtml(state.holder.displayName) + '</strong>') + '</span>');
-  } else if (state.policy?.enabled !== false) parts.push('<span class="document-pointer-wait">Указка: свободна</span>');
+    ((state.holder ? you.holder : viewer.canDriveViewport) ? 'вы' : escapeHtml(state.holder?.displayName || leader || 'ведущий показа')) + '</strong></span>');
+  if (!state.holder && state.policy?.enabled !== false) parts.push('<span class="document-pointer-wait">Указка: свободна</span>');
   if (viewer.followAvailable) {
     parts.push(viewer.follow
       ? '<span class="document-follow-state">Вы следуете за показом</span>'
@@ -732,7 +729,7 @@ function renderPointerStatus(viewer) {
   if (viewer.followNotice) parts.push('<span class="document-follow-notice">' + escapeHtml(viewer.followNotice) + '</span>');
   if (you.holder) parts.push('<button type="button" data-pointer="release">Вернуть указку</button>');
   else if (you.canManage && state.holder) parts.push('<button type="button" data-pointer="release">Забрать указку</button>');
-  else if (you.canTake && state.holder) parts.push('<button type="button" data-pointer="take">Взять указку</button>');
+  else if (you.canTake) parts.push('<button type="button" data-pointer="take">Взять указку</button>');
   if (you.canRequest && !you.holder) {
     parts.push(you.requested
       ? '<span class="document-pointer-wait">Запрос отправлен</span><button type="button" data-pointer="cancel">Отменить</button>'

@@ -1,8 +1,8 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
-import { circularPaint } from "./circularLevel.js";
+import { panelText, circularPaint } from "./circularLevel.js?v=0.9.60";
 import { mixPercentToFader, volumeToFader, gainDbLabel } from "./audioFader.js";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
-  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.15-list";
+  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.60";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { alignedProgramCaptions } from "./programCaptions.js";
 import {
@@ -47,7 +47,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.59";
+} from "./app.js?v=0.9.60";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -264,7 +264,7 @@ function updateNavigationVisibility() {
 function roomControlText(project, item, value, selected = null) {
   const runtime = project.labels?.[item.id];
   const template = String(runtime ?? selected?.label ?? item.label ?? "");
-  return template.includes("{{value}}") ? template.replaceAll("{{value}}", value == null ? "" : String(value)) : template;
+  return panelText(template, value);
 }
 // "Касание на заливке": a fully transparent fill passes the touch to the element below.
 function roomControlTransparentFill(color) {
@@ -287,12 +287,12 @@ function roomControlCompound(item, value) {
     const ink = validControlColor(state.fontColor) ? state.fontColor : "#111";
     return `<button type="button" class="${flow ? "is-flow" : "is-placed"}" data-room-control-sub="${escapeHtml(item.id)}" data-sub-id="${escapeHtml(entry.id)}"
       aria-label="${escapeHtml(`${item.label || item.id}: ${entry.label}`)}" aria-pressed="${enabled}"
-      style="background:${color};color:${ink};${roomControlBorderVars(item, state)}${roomControlTextEffect(item, state)}${Number.isInteger(state.fontSize) ? `font-size:${state.fontSize}px;` : ""}">${icon}<span${flow ? "" : ` style="${roomControlPlace(visual, "text")}"`}>${escapeHtml(entry.label)}</span></button>`;
+      style="background:${color};color:${ink};${roomControlBorderVars(item, state)}${roomControlTextEffect(item, state)}${Number.isInteger(state.fontSize) ? `font-size:${state.fontSize}px;` : ""}">${icon}<span${flow ? "" : ` style="${roomControlPlace(visual, "text")}"`}>${escapeHtml(panelText(entry.label))}</span></button>`;
   }).join("");
   return `<div class="room-control-compound" style="grid-template-columns:repeat(${columns},minmax(0,1fr))" data-compound-id="${escapeHtml(item.id)}">${buttons}</div>`;
 }
 
-function roomControlSpecial(item, value) {
+function roomControlSpecial(item, value, placement) {
   if (item.type === "circular-level") {
     const min = Number.isFinite(Number(item.min)) ? Number(item.min) : 0;
     const max = Number.isFinite(Number(item.max)) ? Number(item.max) : 100;
@@ -305,7 +305,7 @@ function roomControlSpecial(item, value) {
     const knob = validControlColor(item.levelKnobColor) ? item.levelKnobColor : "#111111";
     const { gradient, angle } = circularPaint({ ...item, levelFillColor: fill, levelEmptyColor: empty }, current);
     const knobStyle = ["round", "square", "line", "needle", "needle-thin", "none"].includes(item.levelKnob) ? item.levelKnob : "round";
-    return `<div class="room-control-circular knob-${knobStyle}" data-room-control-circular="${escapeHtml(item.id)}" role="slider" tabindex="0" aria-label="${escapeHtml(item.label || item.id)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${current}" style="${roomControlBorderVars(item)}--level-hole:${Math.max(28, 100 - (item.levelTrackWidth ?? 8) * 2)}%;--level-background:${background};--level-center:${center};--level-knob:${knob};--knob-angle:${angle}deg"><span class="room-control-circular-track" style="background:${gradient}"></span><span class="room-control-circular-center">${item.label?.includes("{{value}}") ? `<span>${escapeHtml(item.label.split("{{value}}")[0])}<output>${current}</output>${escapeHtml(item.label.split("{{value}}").slice(1).join(""))}</span>` : `<span>${escapeHtml(item.label)}</span><output>${current}</output>`}</span><span class="room-control-circular-knob" aria-hidden="true"><i></i></span></div>`;
+    return `<div class="room-control-circular knob-${knobStyle}" data-room-control-circular="${escapeHtml(item.id)}" role="slider" tabindex="0" aria-label="${escapeHtml(item.label || item.id)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${current}" style="${roomControlBorderVars(item)}--level-hole:${Math.max(28, 100 - (item.levelTrackWidth ?? 8) * 2)}%;--level-background:${background};--level-center:${center};--level-knob:${knob};--knob-angle:${angle}deg"><span class="room-control-circular-track" style="background:${gradient}"></span><span class="room-control-circular-center"><span style="${placement}">${escapeHtml(panelText(item.label, current))}</span></span><span class="room-control-circular-knob" aria-hidden="true"><i></i></span></div>`;
   }
   if (item.type !== "dpad") return "";
   const mode = ["4", "8", "joystick"].includes(item.dpadMode) ? item.dpadMode : "4";
@@ -379,9 +379,9 @@ export function roomControlHtml() {
     if (item.type === "slider") {
       const raw = value && typeof value === "object" ? value.value : value;
       const level = Number.isFinite(Number(raw)) ? Number(raw) : tileMin;
-      return `<div class="room-control-tile"${geometry}><label class="room-control-slider orientation-${escapeHtml(item.orientation ?? "horizontal")}" style="--level-fill:${validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229"};--level-empty:${validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC"};--level-knob:${validControlColor(item.levelKnobColor) ? item.levelKnobColor : "#ED3229"};--level-width:${item.levelTrackWidth ?? 8}px;--level-control-length:${item.levelControlSize ?? 100}%;--level-background:${validControlColor(item.levelBackgroundColor) ? item.levelBackgroundColor : "#fff"}">${icon}<span>${escapeHtml(item.label)}</span><input type="range" class="knob-${escapeHtml(item.levelKnob ?? "round")}" min="${tileMin}" max="${tileMax}" value="${level}" data-room-control-slider="${escapeHtml(item.id)}"><output>${level}</output></label></div>`;
+      return `<div class="room-control-tile"${geometry}><label class="room-control-slider orientation-${escapeHtml(item.orientation ?? "horizontal")}" style="--level-fill:${validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229"};--level-empty:${validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC"};--level-knob:${validControlColor(item.levelKnobColor) ? item.levelKnobColor : "#ED3229"};--level-width:${item.levelTrackWidth ?? 8}px;--level-control-length:${item.levelControlSize ?? 100}${item.orientation === "vertical" ? "cqh" : "%"};--level-background:${validControlColor(item.levelBackgroundColor) ? item.levelBackgroundColor : "#fff"}">${icon}<span style="${roomControlPlace(visual, "text")}">${escapeHtml(roomControlText(project, item, level))}</span><input type="range" aria-label="${escapeHtml(item.label || item.id)}" class="knob-${escapeHtml(item.levelKnob ?? "round")}" min="${tileMin}" max="${tileMax}" value="${level}" data-room-control-slider="${escapeHtml(item.id)}"></label></div>`;
     }
-    if (["circular-level", "dpad"].includes(item.type)) return `<div class="room-control-tile"${geometry}>${roomControlSpecial(item, value)}</div>`;
+    if (["circular-level", "dpad"].includes(item.type)) return `<div class="room-control-tile"${geometry}>${roomControlSpecial(item, value, roomControlPlace(visual, "text"))}</div>`;
     if (["keypad", "updown"].includes(item.type)) return `<div class="room-control-tile"${geometry}>${roomControlCompound(item, value)}</div>`;
     const detail = !selectedState && item.type === "multistate" ? "Состояние неизвестно" : "";
     const color = validControlColor(selectedState?.color) ? selectedState.color : null;
@@ -739,6 +739,25 @@ function microphoneIcon(kind) {
   return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${mic}${extra}</svg>`;
 }
 
+export async function refreshRecordingCount() {
+  const api = state.api, meetingId = state.profile?.meetingId;
+  if (!api || !meetingId || document.hidden || !can?.("conference.videoRecordings.manage") ||
+      state.refreshVideoChannels || state.videoCountPending || !document.querySelector('[data-action="video-channels"]')) return;
+  state.videoCountPending = true;
+  const read = state.videoReadAt;
+  try {
+    const { count } = await api.request(`/meetings/${encodeURIComponent(meetingId)}/video-recordings/count`,
+      { cache: "no-store", signal: AbortSignal.timeout(6000) });
+    if (api !== state.api || state.profile?.meetingId !== meetingId || read !== state.videoReadAt ||
+        state.refreshVideoChannels || !Number.isInteger(count)) return;
+    state.videoReadAt = Date.now();
+    state.videoChannelCount = count;
+    const button = document.querySelector('[data-action="video-channels"]');
+    if (button) button.textContent = "Видеозапись · " + count;
+  } catch { /* Keep the last confirmed value until the next tick. */ }
+  finally { state.videoCountPending = false; }
+}
+
 function recordingToggleHtml(meetingPaused) {
   const meetingId = state.profile?.meetingId;
     if (meetingId && !state.refreshVideoChannels && can("conference.videoRecordings.manage") && (state.videoMeeting !== meetingId || Date.now() - state.videoReadAt > 4000)) {
@@ -746,10 +765,10 @@ function recordingToggleHtml(meetingPaused) {
       state.videoMeeting = meetingId;
       state.videoReadAt = Date.now();
       const read = state.videoReadAt;
-      void state.api.request(`/meetings/${encodeURIComponent(meetingId)}/video-recordings`, {cache:"no-store"}).catch(() => null).then(data => {
+      void state.api.request(`/meetings/${encodeURIComponent(meetingId)}/video-recordings/count`, {cache:"no-store"}).catch(() => null).then(data => {
         if (state.refreshVideoChannels || read !== state.videoReadAt) return;
         if (state.profile?.meetingId !== meetingId || state.videoMeeting !== meetingId) return;
-        state.videoChannelCount = data?.active?.filter(entry => entry.status === "recording").length ?? "—";
+        state.videoChannelCount = data?.count ?? state.videoChannelCount ?? "—";
         const button = document.querySelector('[data-action="video-channels"]');
         if (button) button.textContent = "Видеозапись · " + state.videoChannelCount;
       });
@@ -757,7 +776,7 @@ function recordingToggleHtml(meetingPaused) {
   const video = can("conference.videoRecordings.manage") ? `<button type="button" class="button button-secondary" data-action="video-channels">Видеозапись · ${state.videoChannelCount ?? "—"}</button>` : "";
   if (!can("conference.recording")) return video;
   const recording = Boolean(state.recordingStatus?.enabled);
-  return video + `<button type="button" class="button secretary-record-toggle ${recording ? "is-recording" : "is-off"}" data-action="secretary-toggle-recording" ${meetingPaused ? "disabled" : ""} aria-pressed="${recording}" title="${recording ? "Остановить запись аудиопротокола" : "Начать запись аудиопротокола"}"><i class="record-dot" aria-hidden="true"></i>${meetingPaused ? "Запись на паузе" : recording ? "Остановить запись аудиопротокола" : "Начать запись аудиопротокола"}</button>`;
+  return video + `<button type="button" class="button secretary-record-toggle ${recording ? "is-recording" : "is-off"}" data-action="secretary-toggle-recording" ${meetingPaused ? "disabled" : ""} aria-pressed="${recording}" title="${recording ? "Остановить запись аудиопротокола" : "Начать запись аудиопротокола"}"><i class="record-dot" aria-hidden="true"></i><span>${meetingPaused ? "Запись на паузе" : recording ? "Остановить запись аудиопротокола" : "Начать запись аудиопротокола"}</span></button>`;
 }
 
 function presentationDockHtml() {
@@ -1468,34 +1487,36 @@ function conferenceHtml() {
   const currentPresenter = scheduledPresenters.find((item) => item.status !== "completed" && presenterSession(item)?.assignedUserId === item.id && ["pending", "active", "finishing"].includes(presenterSession(item).status))
     ?? scheduledPresenters.find((item) => item.status !== "completed");
   const currentSession = currentPresenter ? presenterSession(currentPresenter) : null;
+  const ownSeat = item => ({ online: Boolean(item.roomStationId), name: "С собственного места", waiting: !item.roomStationId });
   const currentSeat = currentPresenter?.reportSeatMode === "remote" || currentPresenter?.remote === true
-    ? { online: true, name: "Удалённо" } : currentPresenter?.reportSeatMode === "own" ? { online: true, name: "С собственного места" } :
+    ? { online: true, name: "Удалённо" } : currentPresenter?.reportSeatMode === "own" ? ownSeat(currentPresenter) :
     currentPresenter ? state.sharedSeats.find((seat) => seat.id === currentPresenter.presenterSeatId) : null;
   const presenterAction = currentPresenter ? !currentSeat ? ["presenter-workplace", "Назначить место", false] :
     currentSession?.status === "pending" ? ["presenter-confirm", "Подключить", false] :
     currentSession?.status === "finishing" ? ["", "Завершение…", true] :
     currentSession?.status === "active" ? ["presenter-finish", "Завершить", false] :
+      currentSeat.waiting ? ["presenter-call", "Ожидает места", true] :
       currentSeat.online ? ["presenter-call", "Вызвать", false] :
         ["presenter-workplace", "Выбрать место", false] : null;
   const showPresenterSchedule = !state.meeting.quick && (["secretary", "operator", "admin"].includes(state.profile.role) ||
     state.profile.role === "chair" && can("conference.roster"));
   const presenterButton = showPresenterSchedule && presenterAction
-    ? `<button class="button button-secondary" data-action="${presenterAction[0]}" data-presenter-id="${escapeHtml(currentPresenter.id)}" title="${escapeHtml(presenterAction[2] && !currentSeat?.online ? "Устройство рабочего места не подключено" : presenterAction[1])}" ${presenterAction[2] ? "disabled" : ""}>${presenterAction[1]}</button>` : "";
+    ? `<button class="button button-secondary" data-action="${presenterAction[0]}" data-presenter-id="${escapeHtml(currentPresenter.id)}" title="${escapeHtml(currentSeat?.waiting ? "Докладчик ещё не выбрал место в зале" : presenterAction[2] && !currentSeat?.online ? "Устройство рабочего места не подключено" : presenterAction[1])}" ${presenterAction[2] ? "disabled" : ""}>${presenterAction[1]}</button>` : "";
   const cancelPresenterButton = showPresenterSchedule && currentPresenter && currentSession?.status === "pending"
     ? `<button class="button button-quiet" data-action="presenter-cancel" data-presenter-id="${escapeHtml(currentPresenter.id)}">Отменить вызов</button>` : "";
   const presenterQueue = scheduledPresenters.map((item) => {
     const seat = item.reportSeatMode === "remote" || item.remote === true ? { online: true, name: "Удалённо" } :
-      item.reportSeatMode === "own" ? { online: true, name: "С собственного места" } :
+      item.reportSeatMode === "own" ? ownSeat(item) :
       state.sharedSeats.find((entry) => entry.id === item.presenterSeatId);
     const session = presenterSession(item);
     const status = item.status === "completed" ? "Завершён" : session?.assignedUserId === item.id && session.status === "active" ? "Докладывает" :
       session?.assignedUserId === item.id && session.status === "pending" ? "Вызван" : !seat ? "Требуется место" :
-      !seat.online ? "Устройство не в сети" : "По регламенту";
+      seat.waiting ? "Ожидает выбора места" : !seat.online ? "Устройство не в сети" : "По регламенту";
     const busy = scheduledPresenters.some((candidate) => {
       const live = presenterSession(candidate);
       return live?.assignedUserId === candidate.id && ["pending", "active", "finishing"].includes(live.status);
     });
-    const priorityCall = !busy && seat && (!session || !["pending", "active", "finishing"].includes(session.status))
+    const priorityCall = !busy && seat && !seat.waiting && (!session || !["pending", "active", "finishing"].includes(session.status))
       ? `<button class="button button-quiet" data-action="presenter-call" data-presenter-id="${escapeHtml(item.id)}" ${seat.online ? "" : 'disabled title="Устройство места докладчика не в сети"'}>${item.status === "completed" ? "Повторить" : "Вызвать вне очереди"}</button>` : "";
     const reorder = can("conference.roster") && item.status !== "completed" ? `<span class="presenter-reorder"><button class="button button-quiet" data-action="report-up" data-presenter-id="${escapeHtml(item.id)}" title="Раньше" aria-label="Переместить докладчика раньше">↑</button><button class="button button-quiet" data-action="report-down" data-presenter-id="${escapeHtml(item.id)}" title="Позже" aria-label="Переместить докладчика позже">↓</button></span>` : "";
     return `<div class="status-row presenter-row ${currentPresenter?.id === item.id ? "is-current" : ""}"><span class="presenter-order">${escapeHtml(String(item.reportOrder ?? "—"))}</span><div class="presenter-row-copy"><div class="presenter-name-line"><strong>${escapeHtml(item.displayName)}</strong>${reorder}</div><small>${escapeHtml(seat?.name ?? "Место не задано")}${item.temporaryPresenterSeat ? " · временное место" : ""} · ${status}</small></div>${priorityCall ? `<div class="presenter-row-actions">${priorityCall}</div>` : ""}</div>`;

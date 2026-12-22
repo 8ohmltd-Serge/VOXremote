@@ -492,6 +492,7 @@ body.has-modal .headphone-warning { z-index: 1; }
 #microphoneDock .secretary-record-toggle { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 #microphoneDock .secretary-record-toggle.is-off, #microphoneDock .secretary-record-toggle.is-recording { background: #fff; color: var(--vx-ink, #111); border: 1px solid #c9c5c1; }
 #microphoneDock .secretary-record-toggle.is-recording { background: #111; color: #fff; border-color: #111; }
+#microphoneDock .secretary-record-toggle > span { white-space: normal; max-inline-size: 19ch; text-align:center; text-wrap:balance; line-height:1.15; }
 #microphoneDock .secretary-record-toggle .record-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 2px solid currentColor; }
 #microphoneDock .secretary-record-toggle.is-recording .record-dot { border-color: #ff6a5f; background: #ff6a5f; }
 

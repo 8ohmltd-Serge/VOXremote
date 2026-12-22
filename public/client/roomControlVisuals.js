@@ -1,3 +1,4 @@
+import { panelText } from "./circularLevel.js?v=0.9.60";
 import { controlColorInk, validControlColor } from "./controlColor.js";
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g,
@@ -65,5 +66,5 @@ export function roomControlListItemHtml(item, entry) {
     `${Number.isInteger(look?.fontSize) ? `font-size:${look.fontSize}px;` : ""}`;
   const icon = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(look?.icon ?? "")
     ? `<img class="room-control-icon" src="${escapeHtml(look.icon)}" alt="" style="${flow ? "" : roomControlPlace(visual, "image")}${roomControlIconSize(visual)}object-fit:${visual.imageScale ?? "contain"};">` : "";
-  return `<button type="button" class="${flow ? "is-flow" : "is-placed"}" data-list-item-id="${escapeHtml(entry.id)}" aria-pressed="${entry.enabled === true}" style="${style}">${icon}<span${flow ? "" : ` style="${roomControlPlace(visual, "text")}"`}>${escapeHtml(entry.name)}</span></button>`;
+  return `<button type="button" class="${flow ? "is-flow" : "is-placed"}" data-list-item-id="${escapeHtml(entry.id)}" aria-pressed="${entry.enabled === true}" style="${style}">${icon}<span${flow ? "" : ` style="${roomControlPlace(visual, "text")}"`}>${escapeHtml(panelText(entry.name))}</span></button>`;
 }

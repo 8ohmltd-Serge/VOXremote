@@ -1,7 +1,7 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
-import { circularArc, circularDragValue, circularPaint, circularPointerAngle, circularRatio } from "./circularLevel.js";
+import { panelText, setPanelLevel, circularArc, circularDragValue, circularPaint, circularPointerAngle, circularRatio } from "./circularLevel.js?v=0.9.60";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
-  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.15-list";
+  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.60";
 
 function paintRoomControlList(list, item, entries) {
   const activeId = list.contains(document.activeElement) ? document.activeElement.dataset.listItemId : null;
@@ -48,7 +48,7 @@ function paintButton(button, item, value) {
     typeof value === "boolean" && typeof entry.value === "number" && entry.value === Number(value));
   const hover = button.matches(":hover") ? item.hover : null;
   const label = button.querySelector("span");
-  if (label) label.textContent = hover?.label || selected?.label || item.label;
+  if (label) label.textContent = panelText(hover?.label || selected?.label || item.label, value);
   const detail = button.querySelector("small");
   if (detail) detail.textContent = !selected && item.type === "multistate" ? "Состояние неизвестно" : "";
   const source = hover?.icon || selected?.icon || item.icon;
@@ -210,7 +210,7 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     control.querySelector(".room-control-circular-track").style.background = gradient;
     control.style.setProperty("--knob-angle", `${angle}deg`);
     control.setAttribute("aria-valuenow", String(current));
-    control.querySelector("output").textContent = String(current);
+    control.querySelector(".room-control-circular-center span").textContent = panelText(item.label, current);
   }
   function moveSpecial(control, event) {
     const id = control.dataset.roomControlCircular ?? control.closest("[data-room-control-dpad]")?.dataset.roomControlDpad;
@@ -222,7 +222,7 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
       if (!gesture) return;
       value = circularDragValue(item, gesture, circularPointerAngle(control.getBoundingClientRect(), event));
       if (item.feedbackMode !== "channel") {
-        getState().roomControl.state[item.stateKey] = value;
+        setPanelLevel(getState().roomControl, item, value);
         page.querySelectorAll(`[data-room-control-circular="${CSS.escape(id)}"]`).forEach((node) => paintCircular(node, item, value));
       }
     } else if (control.dataset.roomControlDirection === "joystick") {
@@ -299,8 +299,10 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
     if (slider) {
       const id = slider.dataset.roomControlSlider;
       const item = getState().roomControl?.panel.controls.find((entry) => entry.id === id);
-      slider.closest(".room-control-slider")?.querySelector("output")?.replaceChildren(document.createTextNode(slider.value));
-      if (item?.feedbackMode !== "channel") getState().roomControl.state[item.stateKey] = Number(slider.value);
+      if (!item) return;
+      slider.closest(".room-control-slider").querySelector("span").textContent =
+        panelText(getState().roomControl.labels?.[id] ?? item.label, slider.value);
+      if (item.feedbackMode !== "channel") setPanelLevel(getState().roomControl, item, Number(slider.value));
       void sendFader(id, Number(slider.value));
     }
   });
@@ -404,11 +406,12 @@ export function createRoomControlEvents(page, getState, notify, navigate) {
       const context = getState();
       const item = context.roomControl?.panel.controls.find((entry) => entry.id === id);
       if (!item) return;
-      const current = Number(context.roomControl.state?.[item.stateKey] ?? item.min);
+      const raw = context.roomControl.state?.[item.stateKey];
+      const current = Number(raw?.value ?? raw ?? item.min);
       const value = event.key === "Home" ? item.min : event.key === "End" ? item.max
         : Math.max(item.min, Math.min(item.max, current + (["ArrowRight", "ArrowUp"].includes(event.key) ? 1 : -1)));
       if (item.feedbackMode !== "channel") {
-        context.roomControl.state[item.stateKey] = value;
+        setPanelLevel(context.roomControl, item, value);
         page.querySelectorAll(`[data-room-control-circular="${CSS.escape(id)}"]`).forEach((node) => paintCircular(node, item, value));
       }
       void send(id, "release", value);
@@ -437,6 +440,7 @@ export function applyRoomControlPush(state, payload) {
   if (!payload || !state.roomControl || payload.roomId !== state.roomControl.roomId ||
       payload.version !== state.roomControl.version ||
       payload.panelId && payload.panelId !== state.roomControlPanelId) return;
+  if (state.roomControl.localLevels?.has(payload.stateKey)) return;
   state.roomControl.state ??= {};
   state.roomControl.state[payload.stateKey] = payload.value;
   if (state.activeTab !== "roomcontrol") return;
@@ -463,14 +467,15 @@ export function applyRoomControlPush(state, payload) {
   }
   if (item.type === "circular-level") {
     for (const control of document.querySelectorAll(`[data-room-control-circular="${CSS.escape(item.id)}"]`)) {
-      const current = Number.isFinite(Number(payload.value)) ? Number(payload.value) : item.min;
+      const raw = payload.value?.value ?? payload.value;
+      const current = Number.isFinite(Number(raw)) ? Number(raw) : item.min;
       const fill = validControlColor(item.levelFillColor) ? item.levelFillColor : "#ED3229";
       const empty = validControlColor(item.levelEmptyColor) ? item.levelEmptyColor : "#D9D3CC";
       const { gradient, angle } = circularPaint({ ...item, levelFillColor: fill, levelEmptyColor: empty }, current);
       control.querySelector(".room-control-circular-track").style.background = gradient;
       control.style.setProperty("--knob-angle", `${angle}deg`);
       control.setAttribute("aria-valuenow", String(current));
-      control.querySelector("output").textContent = String(current);
+      control.querySelector(".room-control-circular-center span").textContent = panelText(item.label, current);
     }
     return;
   }
@@ -485,8 +490,8 @@ export function applyRoomControlPush(state, payload) {
     paintButton(button, item, payload.value);
   }
   for (const slider of document.querySelectorAll(`[data-room-control-slider="${CSS.escape(item.id)}"]`)) {
-    if (document.activeElement !== slider) slider.value = payload.value;
-    const output = slider.closest(".room-control-slider, .room-control-popup-item")?.querySelector("output");
-    if (output) output.textContent = payload.value;
+    if (document.activeElement !== slider) slider.value = payload.value?.value ?? payload.value;
+    slider.closest(".room-control-slider").querySelector("span").textContent =
+      panelText(state.roomControl.labels?.[item.id] ?? item.label, slider.value);
   }
 }

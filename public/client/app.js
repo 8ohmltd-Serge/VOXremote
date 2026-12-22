@@ -1,3 +1,4 @@
+import { restorePanelLevels } from "./circularLevel.js?v=0.9.60";
 import { encodeIdentityHeader } from "./identityEncoding.js";
 import { faderToMixPercent, faderToVolume, gainDbLabel } from "./audioFader.js";
 import { observeBottomControls } from "./dockLayout.js";
@@ -10,11 +11,11 @@ import { PARTICIPANT_LANGUAGES, participantLanguageOptions, configureParticipant
   participantLanguage, setParticipantLanguage, applyParticipantLanguage,
   participantText, participantFormatTime } from "./i18n.js";
 import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expandPresentationViewer, closePresentationViewer,
-  updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js?v=0.9.15-ui";
+  updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js?v=0.9.60";
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.59";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.60";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -45,6 +46,7 @@ let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, rende
   serviceStatus, serviceReassign, serviceConfirm, assignSeat, assignPresenterWorkplace, releaseSeat, claimSeat, createVote, castVote, castAdvancedVote,
   createNextVoteRound, uploadDocument, importArchivedDocument, uploadAgendaDocument, openDocument, startPresentationBroadcast, shareScreen, stopScreenShare,
   installPwa, toggleFullscreen, httpForm, voteElectorateCandidates, voteCreationForm, formatAgendaTime, agendaTimeline, agendaStatusHtml, openAgendaDialog, confirmDialog, editLiveRoster, moveLiveReport, offerRoomStation;
+let refreshRecordingCount = () => {};
 let featureModulesPromise = null;
 let roomControlEvents = null;
 let roomControlRetryAt = 0;
@@ -59,7 +61,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.59"), import("./clientOperations.js?v=0.9.59"), import("./roomControlEvents.js?v=0.9.59")
+    import("./clientViews.js?v=0.9.60"), import("./clientOperations.js?v=0.9.60"), import("./roomControlEvents.js?v=0.9.60")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -111,6 +113,7 @@ async function loadFeatureModules() {
     renderMicrophoneDock = views.renderMicrophoneDock;
     renderFixedControls = views.renderFixedControls;
     can = views.can;
+    refreshRecordingCount = views.refreshRecordingCount;
     pgmModeHtml = views.pgmModeHtml;
     hydrateSlatePreviews = views.hydrateSlatePreviews;
     uploadPgmSlate = views.uploadPgmSlate;
@@ -1482,6 +1485,7 @@ function startForegroundTimers() {
   stopForegroundTimers();
   state.voteCountdownTimer = setInterval(updateVoteCountdowns, 1000);
   state.translationMeterTimer = setInterval(updateTranslationMeters, 500);
+  state.videoCountTimer = setInterval(refreshRecordingCount, 2000);
   state.refreshTimer = setInterval(() => refreshAll(true), 30000);
   state.signalTimer = setInterval(pollSignaling, 30000);
   state.programTimer = setInterval(refreshProgram, 10000);
@@ -1507,7 +1511,7 @@ function startForegroundTimers() {
 
 function stopForegroundTimers() {
   for (const name of ["voteCountdownTimer", "translationMeterTimer", "refreshTimer", "signalTimer", "programTimer",
-    "programHealthTimer", "presenterWorkplaceTimer"]) {
+    "programHealthTimer", "presenterWorkplaceTimer", "videoCountTimer"]) {
     clearInterval(state[name]);
     state[name] = null;
   }
@@ -1792,7 +1796,8 @@ async function startEventStream() {
         try { eventPayload = dataLine ? JSON.parse(dataLine.slice(5).trim())?.payload : null; } catch (_) {}
         if (eventType === "connected" || eventType?.startsWith("recordcore.")) {
           state.videoReadAt = 0;
-          state.refreshVideoChannels?.();
+          if (state.refreshVideoChannels) state.refreshVideoChannels();
+          else void refreshRecordingCount();
         }
         if (eventType === "connected") {
           if (state.eventReconnectAttempts > 0 && state.headphoneChoice === "headphones") {
@@ -2010,10 +2015,12 @@ async function refreshAll(silent = false) {
       controlLicense.state !== "valid" && controlLicense.enforcement !== "enforce" ||
       !controlLicense.simulationDisabled?.includes("controlCore") &&
       (controlEntitlement === true || Boolean(controlEntitlement && controlEntitlement.enabled !== false));
-    state.roomControl = null;
+    let loadedPanel = null;
     if (state.capabilities.has("control.room.operate") && controlLicensed && Date.now() >= roomControlRetryAt) {
       try {
-        state.roomControl = await state.api.get(`/control-core/meetings/${meetingId}?panelId=${encodeURIComponent(state.roomControlPanelId)}`);
+        const panelId = state.roomControlPanelId;
+        const snapshot = await state.api.get(`/control-core/meetings/${meetingId}?panelId=${encodeURIComponent(panelId)}`);
+        if (snapshot) loadedPanel = restorePanelLevels(state.roomControl, snapshot, meetingId, panelId);
         roomControlRetryAt = 0;
       } catch (error) {
         // A stale capability or changed licence can deny this optional panel.
@@ -2021,6 +2028,7 @@ async function refreshAll(silent = false) {
         if (error.status === 403) roomControlRetryAt = Date.now() + 60_000;
       }
     }
+    state.roomControl = loadedPanel;
     if (state.roomControl) {
       const key = `vox-control-page:${meetingId}:${state.roomControl.roomId}:${state.roomControl.version}`;
       const stored = sessionStorage.getItem(key);
