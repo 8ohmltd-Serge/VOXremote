@@ -1,4 +1,7 @@
 {
+ "· Проверено версий: {0} · {1}": "· Versions checked: {0} · {1}",
+ "Завершите текущее обслуживание перед проверкой обновлений.": "Finish maintenance before checking for updates.",
+ "Служба UpdateCore {0}. Обновление службы остановит поиск версий VOX-S.": "UpdateCore service {0}. Updating the service stops the search for VOX-S versions.",
  "Звуковая дорожка недоступна": "Audio track unavailable",
  "Не удалось сохранить звук участника": "Could not save participant audio",
  "Некорректный сегмент": "Invalid segment",
@@ -3452,7 +3455,6 @@
  "Место «{0}» ссылается на неизвестную основную камеру": "The seat “{0}” refers to an unknown main camera",
  "Место «{0}» ссылается на неизвестную резервную камеру": "The seat “{0}” refers to an unknown backup camera",
  "Место {0}": "Seat {0}",
- "Место {4}: {5}": "Seat {4}: {5}",
  "Место {n} отвязано от устройства.": "Seat {n} unbound from its device.",
  "Место в зале": "Seat in the room",
  "Место в зале уже занято": "The seat in the room is already taken",
@@ -5202,7 +5204,6 @@
  "План зала": "Room plan",
  "План зала · {0}": "Room plan · {0}",
  "План зала {0}": "Room plan {0}",
- "План зала {1} с отмеченными местами обслуживания": "Room plan {1} with service request locations marked",
  "План зала в миллиметрах, расчёт ракурсов и автонаведение по геометрии настраиваются в Room Planner.": "The room plan in millimetres, angle calculation and geometry-based auto-aiming are set up in Room Planner.",
  "План зала выбран для следующих конференций": "The room plan is selected for the following conferences",
  "План зала и камеры · Room Planner": "Room plan and cameras · Room Planner",
@@ -9106,7 +9107,6 @@
  "Звуковая дорожка не покрывает весь фрагмент": "The audio track does not cover the whole clip",
  "Категории заполняют свободные каналы сверху вниз. Внутри категории сначала записывается докладчик, затем выступающие и остальные по времени подключения. Запущенные каналы сохраняются.": "Free channels fill from top to bottom. Within a category the presenter comes first, then active speakers, then others in connection order. Running recordings continue.",
  "Конец": "End",
- "Конференция или докладчик": "Meeting or speaker",
  "Максимальная длительность экспорта — 8 часов.": "Maximum export duration is 8 hours.",
  "Не удалось прочитать параметры файла": "Could not read file details",
  "Нет данных о формате": "No format information",
@@ -9137,7 +9137,6 @@
  "OUT · Конец": "OUT · End",
  "Проверить и сохранить папку для новых записей? Уже записанные файлы останутся на прежнем месте.": "Check and save the folder for new recordings? Existing files will stay in their original location.",
  "Видео PGM не готово к записи": "PGM video is not ready to record",
- "Видеозапись · {3} шт.": "Video recordings · {3}",
  "Выбранная дорожка не покрывает весь фрагмент. Измените границы или выберите другой звук.": "The selected track does not cover the whole clip. Adjust the range or choose another track.",
  "Выбранный звук используется при просмотре и выгрузке. Дорожки совмещаются по времени записи.": "Playback and export use the selected audio. Tracks are aligned by recording time.",
  "Для записи исходного микса PGM требуется AudioCore.": "AudioCore is required to record the raw PGM mix.",
@@ -9168,5 +9167,10 @@
  "Ожидает места": "Awaiting seat",
  "Укажите канал от 1 до 4": "Specify a channel from 1 to 4",
  "Этот источник уже записывается в другой канал": "This source is already recording on another channel",
- "Не удалось подключиться к шлюзу Telegram. Сообщение не отправлено. Повторите отправку позже.": "Could not connect to the Telegram gateway. The message was not sent. Try again later."
+ "Не удалось подключиться к шлюзу Telegram. Сообщение не отправлено. Повторите отправку позже.": "Could not connect to the Telegram gateway. The message was not sent. Try again later.",
+ "Видеозапись · {4} шт.": "Video recordings · {4}",
+ "Канал {1}": "Channel {1}",
+ "Конференция, источник, документ или участник": "Meeting, source, document or participant",
+ "План зала и рассадка": "Room plan and seating",
+ "Просмотр мест и имён участников в зале.": "View seats and participant names in the room."
 }

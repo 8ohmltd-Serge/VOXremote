@@ -1,8 +1,8 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
-import { panelText, circularPaint } from "./circularLevel.js?v=0.9.61";
+import { panelText, circularPaint } from "./circularLevel.js?v=0.9.62";
 import { mixPercentToFader, volumeToFader, gainDbLabel } from "./audioFader.js";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
-  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.61";
+  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.62";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { alignedProgramCaptions } from "./programCaptions.js";
 import {
@@ -47,7 +47,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.61";
+} from "./app.js?v=0.9.62";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
@@ -170,7 +170,11 @@ function renderPage() {
     if (log) log.scrollTop = chatScroll && !chatScroll.nearEnd ? chatScroll.top : log.scrollHeight;
   }
   if (state.activeTab === "operations") {
-    page.innerHTML = operationsHtml();
+    const wasOpen = page.querySelector(".service-room-plan")?.open;
+    const planOnly = state.profile?.remote || ["interpreter","translator"].includes(state.profile.role);
+    page.innerHTML = planOnly ? (can("service.seating") ? serviceRoomPlanHtml() : "") : operationsHtml();
+    const seating = page.querySelector(".service-room-plan");
+    if (seating) seating.open = wasOpen ?? true;
     updateSignagePreviews();
     page.querySelector("#signageDocumentUpload")?.addEventListener("change", (event) => {
       const file = event.currentTarget.files?.[0];
@@ -254,7 +258,8 @@ function updateNavigationVisibility() {
     if (!shown && state.activeTab === tab) selectTab(interpreterRole ? "translation" : "conference").catch(() => {});
   }
   const remoteParticipant = state.profile?.remote === true;
-  $$(".nav-item[data-tab='operations']").forEach((button) => { button.hidden = interpreterRole || remoteParticipant; });
+  $$(".nav-item[data-tab='operations']").forEach((button) => { button.hidden = (interpreterRole || remoteParticipant) &&
+    !(can("service.seating") && productModuleEnabled("roomPlannerPro")); });
   $$(".nav-item[data-tab='translation']").forEach((button) => {
     const label = button.querySelector("span:last-child");
     if (interpreterRole && label) label.textContent = button.closest("#mobileNav") ? "Перевод" : "Рабочее место";
@@ -2725,12 +2730,16 @@ function serviceRoomPlanHtml() {
   const stations = (room.stations ?? []).map((station) => {
     const x = Math.max(0, Math.min(100, Number(station.xMm) / Number(room.widthMm) * 100));
     const y = Math.max(0, Math.min(100, Number(station.yMm) / Number(room.heightMm) * 100));
-    return `<span class="service-plan-seat${activeStations.has(station.id) ? " has-request" : ""}" style="left:${x}%;top:${y}%"
-      title="${escapeHtml(station.name)}" aria-label="Место ${escapeHtml(station.number)}: ${escapeHtml(station.name)}">${escapeHtml(station.number)}</span>`;
+    const label = `${station.number}. ${station.name} — ${station.occupant || "Свободно"}`;
+    return `<span class="service-plan-seat${station.occupant ? " is-occupied" : ""}${activeStations.has(station.id) ? " has-request" : ""}" style="left:${x}%;top:${y}%"
+      title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${escapeHtml(station.number)}</span>`;
   }).join("");
+  const names = room.stations.map(s => `<li><strong>${escapeHtml(s.number)}. ${escapeHtml(s.name)}</strong>
+    <span>${escapeHtml(s.occupant || "Свободно")}</span></li>`).join("");
   return `<details class="service-room-plan"><summary>План зала · ${escapeHtml(room.name)}</summary><div class="service-plan-map"
-    role="img" aria-label="План зала ${escapeHtml(room.name)} с отмеченными местами обслуживания">${stations}</div>
-    <p>Красным отмечены места с активными заявками.</p></details>`;
+    role="img" aria-label="${escapeHtml(room.name)}">${stations}</div>
+    ${activeStations.size ? "<p>Красным отмечены места с активными заявками.</p>" : ""}
+    <ul class="service-plan-roster">${names}</ul></details>`;
 }
 
 // Service calls card: on the Service tab and as a block of the conference workspace.
@@ -2749,7 +2758,7 @@ function serviceCardHtml(extraClass = "") {
     `<button class="button ${filter === value ? "button-primary" : "button-quiet"}" data-action="service-filter" data-filter="${value}" aria-pressed="${filter === value}">${label}</button>`).join("")}</div>` : "";
   const cards = visible.map((request) => canService ? serviceStaffCard(request) : serviceParticipantCard(request)).join("");
   const requests = cards;
-  return `<article class="panel ${extraClass}"><div class="panel-pad"><div class="list-item-head"><div><h4 class="panel-title">${uiText("service.title")}</h4><p>${uiText("service.description")}</p></div><div class="action-strip compact service-card-actions">${seatButton}${requestButton}</div></div>${canService ? serviceRoomPlanHtml() : ""}${filters}</div><div class="list">${requests || `<div class="empty">${uiText("service.empty")}</div>`}</div></article>`;
+  return `<article class="panel ${extraClass}"><div class="panel-pad"><div class="list-item-head"><div><h4 class="panel-title">${uiText("service.title")}</h4><p>${uiText("service.description")}</p></div><div class="action-strip compact service-card-actions">${seatButton}${requestButton}</div></div>${can("service.seating") ? serviceRoomPlanHtml() : ""}${filters}</div><div class="list">${requests || `<div class="empty">${uiText("service.empty")}</div>`}</div></article>`;
 }
 
 function settingsHtml() {

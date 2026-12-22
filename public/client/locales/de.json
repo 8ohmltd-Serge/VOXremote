@@ -1,4 +1,7 @@
 {
+ "· Проверено версий: {0} · {1}": "· Geprüfte Versionen: {0} · {1}",
+ "Завершите текущее обслуживание перед проверкой обновлений.": "Beenden Sie die Wartung, bevor Sie nach Updates suchen.",
+ "Служба UpdateCore {0}. Обновление службы остановит поиск версий VOX-S.": "UpdateCore-Dienst {0}. Das Dienstupdate beendet die Suche nach VOX-S-Versionen.",
  "Звуковая дорожка недоступна": "Tonspur nicht verfügbar",
  "Не удалось сохранить звук участника": "Teilnehmerton konnte nicht gespeichert werden",
  "Некорректный сегмент": "Ungültiges Segment",
@@ -3452,7 +3455,6 @@
  "Место «{0}» ссылается на неизвестную основную камеру": "Der Platz „{0}“ verweist auf eine unbekannte Hauptkamera",
  "Место «{0}» ссылается на неизвестную резервную камеру": "Der Platz „{0}“ verweist auf eine unbekannte Reservekamera",
  "Место {0}": "Platz {0}",
- "Место {4}: {5}": "Platz {4}: {5}",
  "Место {n} отвязано от устройства.": "Platz {n} vom Gerät gelöst.",
  "Место в зале": "Platz im Saal",
  "Место в зале уже занято": "Der Platz im Saal ist bereits belegt",
@@ -5202,7 +5204,6 @@
  "План зала": "Saalplan",
  "План зала · {0}": "Saalplan · {0}",
  "План зала {0}": "Raumplan {0}",
- "План зала {1} с отмеченными местами обслуживания": "Saalplan {1} mit markierten Serviceplätzen",
  "План зала в миллиметрах, расчёт ракурсов и автонаведение по геометрии настраиваются в Room Planner.": "Der Saalplan in Millimetern, die Blickwinkelberechnung und das geometriebasierte Auto-Ausrichten werden im Room Planner eingerichtet.",
  "План зала выбран для следующих конференций": "Der Saalplan ist für die folgenden Konferenzen gewählt",
  "План зала и камеры · Room Planner": "Saalplan und Kameras · Room Planner",
@@ -9106,7 +9107,6 @@
  "Звуковая дорожка не покрывает весь фрагмент": "Die Tonspur deckt nicht den ganzen Ausschnitt ab",
  "Категории заполняют свободные каналы сверху вниз. Внутри категории сначала записывается докладчик, затем выступающие и остальные по времени подключения. Запущенные каналы сохраняются.": "Freie Kanäle werden von oben nach unten belegt. Pro Kategorie zuerst Vortragende, dann aktive Sprecher, dann weitere nach Verbindungszeit. Laufende Aufnahmen bleiben erhalten.",
  "Конец": "Ende",
- "Конференция или докладчик": "Konferenz oder Redner",
  "Максимальная длительность экспорта — 8 часов.": "Maximale Exportdauer 8 Stunden.",
  "Не удалось прочитать параметры файла": "Dateidetails konnten nicht gelesen werden",
  "Нет данных о формате": "Keine Formatangaben",
@@ -9137,7 +9137,6 @@
  "OUT · Конец": "OUT · Ende",
  "Проверить и сохранить папку для новых записей? Уже записанные файлы останутся на прежнем месте.": "Ordner für neue Aufnahmen prüfen und speichern? Vorhandene Dateien bleiben am bisherigen Ort.",
  "Видео PGM не готово к записи": "PGM-Video ist noch nicht aufnahmebereit",
- "Видеозапись · {3} шт.": "Videoaufnahmen · {3}",
  "Выбранная дорожка не покрывает весь фрагмент. Измените границы или выберите другой звук.": "Die Tonspur deckt nicht den ganzen Ausschnitt ab. Grenzen ändern oder eine andere Spur wählen.",
  "Выбранный звук используется при просмотре и выгрузке. Дорожки совмещаются по времени записи.": "Wiedergabe und Export verwenden die gewählte Tonspur. Die Spuren werden nach Aufnahmezeit synchronisiert.",
  "Для записи исходного микса PGM требуется AudioCore.": "Für die Aufnahme des unbearbeiteten PGM-Mixes ist AudioCore erforderlich.",
@@ -9168,5 +9167,10 @@
  "Ожидает места": "Wartet auf Platz",
  "Укажите канал от 1 до 4": "Wählen Sie einen Kanal von 1 bis 4",
  "Этот источник уже записывается в другой канал": "Diese Quelle wird bereits auf einem anderen Kanal aufgezeichnet",
- "Не удалось подключиться к шлюзу Telegram. Сообщение не отправлено. Повторите отправку позже.": "Verbindung zum Telegram-Gateway fehlgeschlagen. Die Nachricht wurde nicht gesendet. Versuchen Sie es später erneut."
+ "Не удалось подключиться к шлюзу Telegram. Сообщение не отправлено. Повторите отправку позже.": "Verbindung zum Telegram-Gateway fehlgeschlagen. Die Nachricht wurde nicht gesendet. Versuchen Sie es später erneut.",
+ "Видеозапись · {4} шт.": "Videoaufnahmen · {4}",
+ "Канал {1}": "Kanal {1}",
+ "Конференция, источник, документ или участник": "Konferenz, Quelle, Dokument oder Teilnehmer",
+ "План зала и рассадка": "Raumplan und Sitzordnung",
+ "Просмотр мест и имён участников в зале.": "Sitzplätze und Namen der Teilnehmer im Raum anzeigen."
 }

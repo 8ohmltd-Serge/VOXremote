@@ -1,4 +1,7 @@
 {
+ "· Проверено версий: {0} · {1}": "· Versioni verificate: {0} · {1}",
+ "Завершите текущее обслуживание перед проверкой обновлений.": "Completa la manutenzione prima di cercare aggiornamenti.",
+ "Служба UpdateCore {0}. Обновление службы остановит поиск версий VOX-S.": "Servizio UpdateCore {0}. L’aggiornamento del servizio interromperà la ricerca delle versioni di VOX-S.",
  "Звуковая дорожка недоступна": "Traccia audio non disponibile",
  "Не удалось сохранить звук участника": "Impossibile salvare l’audio del partecipante",
  "Некорректный сегмент": "Segmento non valido",
@@ -3452,7 +3455,6 @@
  "Место «{0}» ссылается на неизвестную основную камеру": "Il posto «{0}» rimanda a una telecamera principale sconosciuta",
  "Место «{0}» ссылается на неизвестную резервную камеру": "Il posto «{0}» rimanda a una telecamera di riserva sconosciuta",
  "Место {0}": "Posto {0}",
- "Место {4}: {5}": "Posto {4}: {5}",
  "Место {n} отвязано от устройства.": "Postazione {n} scollegata dal dispositivo.",
  "Место в зале": "Posto in sala",
  "Место в зале уже занято": "Il posto in sala è già occupato",
@@ -5202,7 +5204,6 @@
  "План зала": "Piantina della sala",
  "План зала · {0}": "Pianta della sala · {0}",
  "План зала {0}": "Pianta della sala {0}",
- "План зала {1} с отмеченными местами обслуживания": "Pianta della sala {1} con i posti che richiedono assistenza",
  "План зала в миллиметрах, расчёт ракурсов и автонаведение по геометрии настраиваются в Room Planner.": "La pianta della sala in millimetri, il calcolo degli angoli e il puntamento automatico geometrico si impostano in Room Planner.",
  "План зала выбран для следующих конференций": "La piantina della sala è selezionata per le prossime conferenze",
  "План зала и камеры · Room Planner": "Piantina della sala e telecamere · Room Planner",
@@ -9106,7 +9107,6 @@
  "Звуковая дорожка не покрывает весь фрагмент": "La traccia audio non copre tutta la clip",
  "Категории заполняют свободные каналы сверху вниз. Внутри категории сначала записывается докладчик, затем выступающие и остальные по времени подключения. Запущенные каналы сохраняются.": "I canali liberi vengono assegnati dall’alto in basso. In ogni categoria prima il relatore, poi chi parla, infine gli altri in ordine di connessione. Le registrazioni in corso continuano.",
  "Конец": "Fine",
- "Конференция или докладчик": "Riunione o relatore",
  "Максимальная длительность экспорта — 8 часов.": "Durata massima di esportazione di 8 ore.",
  "Не удалось прочитать параметры файла": "Impossibile leggere i dettagli del file",
  "Нет данных о формате": "Formato sconosciuto",
@@ -9137,7 +9137,6 @@
  "OUT · Конец": "OUT · Fine",
  "Проверить и сохранить папку для новых записей? Уже записанные файлы останутся на прежнем месте.": "Verificare e salvare la cartella per le nuove registrazioni? I file esistenti resteranno dove sono.",
  "Видео PGM не готово к записи": "Video PGM non pronto per la registrazione",
- "Видеозапись · {3} шт.": "Registrazioni video · {3}",
  "Выбранная дорожка не покрывает весь фрагмент. Измените границы или выберите другой звук.": "La traccia non copre tutto il segmento. Modifica i limiti o scegli un’altra traccia.",
  "Выбранный звук используется при просмотре и выгрузке. Дорожки совмещаются по времени записи.": "Riproduzione ed esportazione usano l’audio selezionato. Le tracce sono sincronizzate in base all’ora di registrazione.",
  "Для записи исходного микса PGM требуется AudioCore.": "Per registrare il mix PGM originale serve AudioCore.",
@@ -9168,5 +9167,10 @@
  "Ожидает места": "In attesa di posto",
  "Укажите канал от 1 до 4": "Indica un canale da 1 a 4",
  "Этот источник уже записывается в другой канал": "Questa sorgente è già in registrazione su un altro canale",
- "Не удалось подключиться к шлюзу Telegram. Сообщение не отправлено. Повторите отправку позже.": "Connessione al gateway Telegram non riuscita. Il messaggio non è stato inviato. Riprova più tardi."
+ "Не удалось подключиться к шлюзу Telegram. Сообщение не отправлено. Повторите отправку позже.": "Connessione al gateway Telegram non riuscita. Il messaggio non è stato inviato. Riprova più tardi.",
+ "Видеозапись · {4} шт.": "Registrazioni video · {4}",
+ "Канал {1}": "Canale {1}",
+ "Конференция, источник, документ или участник": "Conferenza, sorgente, documento o partecipante",
+ "План зала и рассадка": "Pianta della sala e posti",
+ "Просмотр мест и имён участников в зале.": "Visualizzare i posti e i nomi dei partecipanti in sala."
 }

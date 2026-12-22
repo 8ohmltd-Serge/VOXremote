@@ -225,6 +225,17 @@ body:not([data-role="admin"]):not([data-role="technician"]):not([data-role="oper
 .program-fullscreen-mode #appView .workspace-grid > .secretary-layout-panel > .conference-program-panel { height: 100dvh !important; overflow: visible; }
 .workspace-grid .workspace-stack { display: grid; gap: 6px; height: 100%; min-height: 0; overflow: auto; align-content: start; }
 .workspace-grid .workspace-stack > .panel { margin: 0; }
+#appView .workspace-grid > .secretary-layout-panel:not([data-layout-panel="program"]) > :is(.panel,.workspace-stack,.secretary-workspace),
+#appView .workspace-grid .workspace-stack > .panel {
+  box-sizing: border-box;
+  width: 100%; max-width: none; min-width: 0;
+  height: 100%; max-height: none; min-height: 0;
+  margin: 0; overflow: auto;
+}
+#appView .workspace-grid .workspace-stack { align-content: stretch; grid-auto-rows: minmax(min-content,1fr); }
+.service-plan-seat.is-occupied:not(.has-request) { background:var(--text,#222); color:var(--surface,#fff); }
+.service-plan-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:8px; padding:0; list-style:none; }
+.service-plan-roster li { display:grid; align-content:start; gap:3px; border-top:1px solid var(--line); padding-block:6px; overflow-wrap:anywhere; }
 .workspace-metrics .grid-3 { gap: 8px; }
 .workspace-metrics .metric { padding: 8px 10px; border-radius: 8px; background: var(--paper); }
 @media (max-width: 900px) { .workspace-grid:not(.is-percent-grid) > .secretary-layout-panel { grid-column: span 12 !important; }.workspace-grid.is-pixel-grid>.secretary-layout-panel{grid-column:1/-1!important;width:100%} }

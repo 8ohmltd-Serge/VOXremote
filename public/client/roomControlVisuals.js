@@ -1,4 +1,4 @@
-import { panelText } from "./circularLevel.js?v=0.9.61";
+import { panelText } from "./circularLevel.js?v=0.9.62";
 import { controlColorInk, validControlColor } from "./controlColor.js";
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g,

@@ -1,4 +1,4 @@
-import { restorePanelLevels } from "./circularLevel.js?v=0.9.61";
+import { restorePanelLevels } from "./circularLevel.js?v=0.9.62";
 import { encodeIdentityHeader } from "./identityEncoding.js";
 import { faderToMixPercent, faderToVolume, gainDbLabel } from "./audioFader.js";
 import { observeBottomControls } from "./dockLayout.js";
@@ -11,11 +11,11 @@ import { PARTICIPANT_LANGUAGES, participantLanguageOptions, configureParticipant
   participantLanguage, setParticipantLanguage, applyParticipantLanguage,
   participantText, participantFormatTime } from "./i18n.js";
 import { openDocumentViewer, closeDocumentViewer, minimizeDocumentViewer, expandPresentationViewer, closePresentationViewer,
-  updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js?v=0.9.61";
+  updateDocumentViewerRights, documentSceneEvent, isPresentationViewerOpen } from "./documentViewer.js?v=0.9.62";
 import { createWaitingRoom } from "./waitingRoom.js";
 import { suspendProgramFullscreen, restoreProgramFullscreen, syncProgramFullscreenButton } from "./programFullscreen.js?v=0.8.45";
 import { createClientIceConfiguration, ensureClientIce, refreshIcePaths, refreshTransportIce } from "./clientIce.js?v=0.9.1";
-import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.61";
+import { microphoneCapturePolicy, requireVerifiedServerCapture } from "./capturePolicy.js?v=0.9.62";
 
 const VoxNoticeLocale = globalThis.VoxNoticeLocale;
 let canEditWorkspaceLayout, handleWorkspaceUiAction, applyWorkspaceLayout, renderPage, updateNavigationVisibility, translationHtml, unreadChatCount, updateChatNotice, markChatRead, pageHead, VOTE_OUTCOME_LABELS, updateVoteCountdowns,
@@ -61,7 +61,7 @@ function meetingControlPanelId(meetingId) {
 }
 async function loadFeatureModules() {
   if (!featureModulesPromise) featureModulesPromise = Promise.all([
-    import("./clientViews.js?v=0.9.61"), import("./clientOperations.js?v=0.9.61"), import("./roomControlEvents.js?v=0.9.61")
+    import("./clientViews.js?v=0.9.62"), import("./clientOperations.js?v=0.9.62"), import("./roomControlEvents.js?v=0.9.62")
   ]).then(([views, operations, controls]) => {
     const navigation = controls.createRoomControlNavigation(state, renderPage);
     closeRoomControlPopup = navigation.close;
@@ -2004,7 +2004,7 @@ async function refreshAll(silent = false) {
       }
     }
     Object.assign(state, { meeting, streams, votes, documents, presentations, devices, readiness, signagePlayers, aes67, serviceRequests, sharedSeats, cameras, mediaRuntime, routing, programDescriptor, mediaWorkers, multicastJobs, ndiJobs, systemStatus, mcuHealth, pgmSlates, translateStatus, translateMeeting });
-    state.serviceRoomPlan = serviceAccess && serviceTab
+    state.serviceRoomPlan = state.capabilities.has("service.seating") && serviceTab
       ? await keep(state.api.get(`/service/room-plan?meetingId=${encodeURIComponent(meetingId)}`), null) : null;
     state.serviceAssignees = serviceAccess && serviceTab
       ? await keep(state.api.get("/service/assignees"), []) : [];
@@ -2100,6 +2100,7 @@ async function refreshAll(silent = false) {
       capabilities: [...state.capabilities].sort(),
       votes: votes.map((item) => [item.id, item.status, item.updatedAt, item.closedAt, Object.keys(item.ballots ?? {}).length]),
       presentations: presentations.map((item) => [item.id, item.status, item.updatedAt]),
+      serviceRoomPlan: state.serviceRoomPlan,
       serviceRequests: serviceRequests.map((item) => [item.id, item.status, item.updatedAt]),
       presenters: (meeting.preparedParticipants ?? []).filter((item) => item.reports || item.role === "presenter")
         .map((item) => [item.id, item.status, item.excludedAt, item.reportOrder, item.presenterSeatId,
@@ -2144,7 +2145,8 @@ function updateBuildLabels() {
 }
 
 async function selectTab(tab) {
-  if (tab === "operations" && state.profile?.remote === true) return;
+  if (tab === "operations" && state.profile?.remote === true &&
+      !state.capabilities.has("service.seating")) return;
   const changed = state.activeTab !== tab;
   if (state.activeTab === "streams" && tab !== "streams") {
     state.streamsWarmUntil = Date.now() + 120_000;

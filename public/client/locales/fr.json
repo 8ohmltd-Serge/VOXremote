@@ -1,4 +1,7 @@
 {
+ "· Проверено версий: {0} · {1}": "· Versions vérifiées : {0} · {1}",
+ "Завершите текущее обслуживание перед проверкой обновлений.": "Terminez la maintenance avant de rechercher des mises à jour.",
+ "Служба UpdateCore {0}. Обновление службы остановит поиск версий VOX-S.": "Service UpdateCore {0}. Sa mise à jour arrêtera la recherche de versions de VOX-S.",
  "Звуковая дорожка недоступна": "Piste audio indisponible",
  "Не удалось сохранить звук участника": "Impossible d’enregistrer le son du participant",
  "Некорректный сегмент": "Segment non valide",
@@ -3452,7 +3455,6 @@
  "Место «{0}» ссылается на неизвестную основную камеру": "La place « {0} » renvoie à une caméra principale inconnue",
  "Место «{0}» ссылается на неизвестную резервную камеру": "La place « {0} » renvoie à une caméra de secours inconnue",
  "Место {0}": "Place {0}",
- "Место {4}: {5}": "Place {4} : {5}",
  "Место {n} отвязано от устройства.": "Poste {n} dissocié de son appareil.",
  "Место в зале": "Place dans la salle",
  "Место в зале уже занято": "La place dans la salle est déjà occupée",
@@ -5202,7 +5204,6 @@
  "План зала": "Plan de la salle",
  "План зала · {0}": "Plan de salle · {0}",
  "План зала {0}": "Plan de la salle {0}",
- "План зала {1} с отмеченными местами обслуживания": "Plan de salle {1} avec les places nécessitant une intervention",
  "План зала в миллиметрах, расчёт ракурсов и автонаведение по геометрии настраиваются в Room Planner.": "Le plan de la salle en millimètres, le calcul des angles et le pointage automatique par géométrie se configurent dans Room Planner.",
  "План зала выбран для следующих конференций": "Le plan de la salle est choisi pour les prochaines conférences",
  "План зала и камеры · Room Planner": "Plan de la salle et caméras · Room Planner",
@@ -9106,7 +9107,6 @@
  "Звуковая дорожка не покрывает весь фрагмент": "La piste audio ne couvre pas tout l’extrait",
  "Категории заполняют свободные каналы сверху вниз. Внутри категории сначала записывается докладчик, затем выступающие и остальные по времени подключения. Запущенные каналы сохраняются.": "Les canaux libres se remplissent de haut en bas. Par catégorie, le présentateur passe en premier, puis les intervenants actifs, puis les autres par ordre de connexion. Les enregistrements en cours continuent.",
  "Конец": "Fin",
- "Конференция или докладчик": "Réunion ou intervenant",
  "Максимальная длительность экспорта — 8 часов.": "Durée maximale d’exportation de 8 heures.",
  "Не удалось прочитать параметры файла": "Impossible de lire les détails du fichier",
  "Нет данных о формате": "Format inconnu",
@@ -9137,7 +9137,6 @@
  "OUT · Конец": "OUT · Fin",
  "Проверить и сохранить папку для новых записей? Уже записанные файлы останутся на прежнем месте.": "Vérifier et enregistrer le dossier des nouvelles vidéos ? Les fichiers existants resteront à leur emplacement actuel.",
  "Видео PGM не готово к записи": "La vidéo PGM n’est pas prête pour l’enregistrement",
- "Видеозапись · {3} шт.": "Enregistrements vidéo · {3}",
  "Выбранная дорожка не покрывает весь фрагмент. Измените границы или выберите другой звук.": "La piste ne couvre pas tout l’extrait. Modifiez les limites ou choisissez une autre piste.",
  "Выбранный звук используется при просмотре и выгрузке. Дорожки совмещаются по времени записи.": "La lecture et l’export utilisent le son choisi. Les pistes sont synchronisées selon l’heure d’enregistrement.",
  "Для записи исходного микса PGM требуется AudioCore.": "AudioCore est requis pour enregistrer le mixage PGM brut.",
@@ -9168,5 +9167,10 @@
  "Ожидает места": "En attente de place",
  "Укажите канал от 1 до 4": "Indiquez un canal de 1 à 4",
  "Этот источник уже записывается в другой канал": "Cette source est déjà enregistrée sur un autre canal",
- "Не удалось подключиться к шлюзу Telegram. Сообщение не отправлено. Повторите отправку позже.": "Connexion à la passerelle Telegram impossible. Le message n’a pas été envoyé. Réessayez plus tard."
+ "Не удалось подключиться к шлюзу Telegram. Сообщение не отправлено. Повторите отправку позже.": "Connexion à la passerelle Telegram impossible. Le message n’a pas été envoyé. Réessayez plus tard.",
+ "Видеозапись · {4} шт.": "Enregistrements vidéo · {4}",
+ "Канал {1}": "Canal {1}",
+ "Конференция, источник, документ или участник": "Conférence, source, document ou participant",
+ "План зала и рассадка": "Plan de la salle et placement",
+ "Просмотр мест и имён участников в зале.": "Afficher les places et les noms des participants dans la salle."
 }
