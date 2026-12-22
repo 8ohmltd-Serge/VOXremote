@@ -1,8 +1,8 @@
 import { controlColorInk, validControlColor } from "./controlColor.js";
-import { panelText, circularPaint } from "./circularLevel.js?v=0.9.62";
+import { panelText, circularPaint } from "./circularLevel.js?v=0.9.63";
 import { mixPercentToFader, volumeToFader, gainDbLabel } from "./audioFader.js";
 import { roomControlBorderVars, roomControlEffectiveItem, roomControlIconSize,
-  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.62";
+  roomControlListItemHtml, roomControlPlace, roomControlTextEffect } from "./roomControlVisuals.js?v=0.9.63";
 import { ensureClientIce, trackIceTransport } from "./clientIce.js?v=0.9.1";
 import { alignedProgramCaptions } from "./programCaptions.js";
 import {
@@ -47,7 +47,7 @@ import {
   serviceRequestCategoryOptions, eventRetryDelay, PARTICIPANT_LANGUAGES, participantLanguageOptions, participantLanguage,
   setParticipantLanguage, participantText, participantFormatTime, openDocumentViewer, closeDocumentViewer, updateDocumentViewerRights,
   documentSceneEvent
-} from "./app.js?v=0.9.62";
+} from "./app.js?v=0.9.63";
 
 function sizeConferenceProgram() {
   const panel = document.querySelector("#pageContent .conference-program-panel");
